@@ -2,44 +2,64 @@ package bgu.spl.net.impl.tftp;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
-
+import java.util.ArrayList;
 import bgu.spl.net.api.MessageEncoderDecoder;
+import java.util.List;
 
 public class TftpEncoderDecoder implements MessageEncoderDecoder<byte[]> {
 
-    private byte[] bytes = new byte[1 << 10]; //start with 1k
-    private int len = 0;
-
-    @Override77
-    public byte[] decodeNextByte(byte nextByte) {
-        //notice that the top 128 ascii characters have the same representation as their utf-8 counterparts
-        //this allow us to do the following comparison
-        if (nextByte == '\n') {
-            return popString();
-        }
-
-        pushByte(nextByte);
-        return null; //not a line yet
-    }
+    private List<Byte> bytes = new ArrayList<>(); //store incoming line
+    private boolean isData = false; //indicates whether the current message being processed is a data message.
+    private short sizeData = 0; //store the size of data in case of a Data packet.
 
     @Override
-    public byte[] encode(byte[] message) {
-        return (message + "\n").getBytes(); //uses utf8 by default
-    }
+    public byte[] decodeNextByte(byte nextByte) {
+        bytes.add(nextByte);
 
-    private void pushByte(byte nextByte) {
-        if (len >= bytes.length) {
-            bytes = Arrays.copyOf(bytes, len * 2);
+        if (bytes.size()==2){
+            byte[] b = {bytes.get(0), bytes.get(1)};
+            if (byteToShort(b)==3) {
+                isData = true;
+            }
+            if (byteToShort(b)==6 || byteToShort(b)==10) {
+                byte[] result = copyArray();
+                bytes.clear();
+                return result;
+            }
+       }
+        else if (isData && bytes.size()==4) {
+            byte[] b = {bytes.get(2), bytes.get(3)};
+            sizeData = byteToShort(b);
+       }
+        else if (isData && bytes.size()> 6 && sizeData ==1){ //means error
+            byte[] result = copyArray();
+            bytes.clear();
+            isData = false;
+            sizeData = 0;
+            return result;
         }
-
-        bytes[len++] = nextByte;
+        if (nextByte==0 && bytes.size()!=0 && !isData){ // we reached the end of a message
+            byte[]result =copyArray();
+            bytes.clear();
+            return result;
+        }
+        return null;
     }
 
-    private String popString() {
-        //notice that we explicitly requesting that the string will be decoded from UTF-8
-        //this is not actually required as it is the default encoding in java.
-        String result = new String(bytes, 0, len, StandardCharsets.UTF_8);
-        len = 0;
+    private short byteToShort(byte[] b) {
+        return (short) ((b[0] << 8) | (b[1] & 0xFF)); 
+    }
+    
+    private byte[] copyArray() {
+        byte[] result = new byte[bytes.size()];
+        for (int i = 0; i < bytes.size(); i++) {
+            result[i] = bytes.get(i);
+        }
         return result;
+    }
+    
+    @Override
+    public byte[] encode(byte[] message) {
+        return message;
     }
 }

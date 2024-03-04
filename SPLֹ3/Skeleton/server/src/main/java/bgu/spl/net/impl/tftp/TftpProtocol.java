@@ -23,12 +23,12 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
 
     @Override
     public void process(byte[] message) {
-        short opcode = getOpcode(message);
+        short opcode = byteToShort(message);
         if (opcode == 1) { //RRQ 
             String filename = extractFilename(message);
             File file = new File(filename);
             if (file.exists()) { //Error packet to listening thread
-                2
+                
             }
             else{
                 byte[] errorPacket = createErrorPacket("File not found: " + filename);
@@ -67,7 +67,7 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         return filenameBuilder.toString();
     }
     
-    public short getOpcode (byte[] message) {
+    public short byteToShort (byte[] message) {
         return (short) ((message[0] << 8) | (message[1] & 0xFF));
     }
 

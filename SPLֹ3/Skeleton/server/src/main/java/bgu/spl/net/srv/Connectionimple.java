@@ -11,8 +11,9 @@ public class Connectionimple<T> implements Connections<T> {
         this.connectionsMap = new ConcurrentHashMap<>();
     }
 
-    public void connect(int connectionId, ConnectionHandler<T> handler){
+    public boolean connect(int connectionId, ConnectionHandler<T> handler){
         connectionsMap.put(connectionId, handler);
+        return true; //to check
     }
 
     public boolean send(int connectionId, T msg){
