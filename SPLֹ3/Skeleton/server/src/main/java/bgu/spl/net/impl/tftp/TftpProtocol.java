@@ -3,6 +3,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.concurrent.ConcurrentHashMap;
 import bgu.spl.net.api.BidiMessagingProtocol;
 import bgu.spl.net.srv.Connectionimple;
@@ -14,7 +15,9 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
     private boolean shouldTerminate;
     private int connectionId;
     private Connections<byte[]> connections;
-    private File currentFile;  
+    private File currentFile;
+    private String pathToServerDirectory;
+
 
     @Override
     public void start(int connectionId, Connections<byte[]> connections) {
@@ -23,6 +26,8 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         this.connections = connections;
         Connectionimple<T> connectionImpl = Connectionimple.getInstance();
         connectionImpl.ids_login.put(connectionId,true);
+        this.pathToServerDirectory = ".." + File.separator + ".." + File.separator + ".." + File.separator + ".." + File.separator + ".." + File.separator + ".." + File.separator + ".." + File.separator + ".." + File.separator + "Flies";
+
     }
 
     @Override
@@ -31,7 +36,7 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         
         if (opcode == 1) { //RRQ 
             String filename = extractFilename(message);
-            File file = new File("Files/" +filename);
+            File file = new File(pathToServerDirectory +filename);
             if (file.exists()) { 
                 sendFileUsingDataPackets(file, filename); 
             }
@@ -43,7 +48,7 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         }
         else if (opcode == 2) { //WRQ
             String filename = extractFilename(message);
-            currentFile = new File("Files/" +filename);
+            currentFile = new File(pathToServerDirectory +filename);
             if (!currentFile.exists()) {
                 sendAckPacket((short) 0);
             } else {
@@ -70,13 +75,34 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
             
         } 
          else if (opcode == 6) { //DIRQ
+            // Create a File object representing the "Files" directory with the updated relative path
+            File directory = new File(pathToServerDirectory);
+            if(directory.isDirectory()&& directory.list().length > 0 ){
+                sendDirectoryListing(directory);
+            }
+            else{
+                byte[] errorPacket = createErrorPacket(opcode);
+                connections.send(connectionId, errorPacket);
+                shouldTerminate = true;
+            }
           
         }
         else if (opcode == 7) { //LOGRQ
 
         }
         else if (opcode == 8){ //DELRQ
+            String filename = extractFilename(message);
+            File fileToDelete = new File(pathToServerDirectory, filename);
 
+            if (fileToDelete.delete()) {
+            // File deleted successfully, send ACK with block number 0
+            sendAckPacket((short) 0);
+            } else {
+            // Failed to delete the file or file doesn't exist, send an ERROR packet
+            byte[] errorPacket = createErrorPacket(opcode);
+            connections.send(connectionId, errorPacket);
+            shouldTerminate = true;
+            }
         }
         else if (opcode == 9){ //Bcast
         }
@@ -132,6 +158,49 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         } catch (IOException e) {
             e.printStackTrace();
             // Handle IO exceptions
+        }
+    }
+
+    private void sendDirectoryListing(File directory) {
+        File[] files = directory.listFiles();
+        StringBuilder directoryListing = new StringBuilder();
+    
+        if (files != null) {
+            for (File file : files) {
+                if (file.isFile()) {
+                    directoryListing.append(file.getName()).append("\0");
+                }
+            }
+        }
+    
+        // Convert the directory listing to bytes
+        byte[] directoryBytes = directoryListing.toString().getBytes();
+        int maxPacketSize = 512;
+    
+        // If the directory listing is larger than the maximum packet size, send in chunks
+        if (directoryBytes.length > maxPacketSize) {
+            // Calculate the number of chunks needed
+            int numChunks = (int) Math.ceil((double) directoryBytes.length / maxPacketSize);
+    
+            for (int chunkNumber = 0; chunkNumber < numChunks; chunkNumber++) {
+                // Calculate the offset and length for the current chunk
+                int startIndex = chunkNumber * maxPacketSize;
+                int length = Math.min(maxPacketSize, directoryBytes.length - startIndex);
+                
+                // Extract the current chunk
+                byte[] chunk = Arrays.copyOfRange(directoryBytes, startIndex, startIndex + length);
+    
+                // Create a DATA packet for DIRQ with the current chunk as payload
+                byte[] dataPacket = createDataPacket((short) (chunkNumber + 1), length, chunk);
+                
+                // Send the DATA packet to the client
+                connections.send(connectionId, dataPacket);
+            }
+        } 
+        else {
+            // If the directory listing fits in a single packet, send as a single DATA packet
+            byte[] dataPacket = createDataPacket((short) 1, 1, directoryBytes);
+            connections.send(connectionId, dataPacket);
         }
     }
     
@@ -197,10 +266,7 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
     @Override
     public boolean shouldTerminate() {
         this.connections.disconnect(connectionId);
-        holder. ids_login.remove(connectionId);
+        holder.ids_login.remove(connectionId);
         return shouldTerminate;
     } 
-
-
-    
 }
