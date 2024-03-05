@@ -8,6 +8,7 @@ import bgu.spl.net.srv.Connectionimple;
 import bgu.spl.net.srv.Connections;
 
 
+
 public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
     private boolean shouldTerminate;
     private int connectionId;
@@ -18,25 +19,22 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         this.shouldTerminate = false;
         this.connectionId = connectionId;
         this.connections = connections;
-        Connectionimple.ids_login.put(connectionId,true);
+        Connectionimple<T> connectionImpl = Connectionimple.getInstance();
+        connectionImpl.ids_login.put(connectionId,true);
     }
 
     @Override
     public void process(byte[] message) {
-        //if op code ==1
-        //check for error, connections.send(error)
-        //open file, read file as byte, sent bytes to client
         short opcode = byteToShort(message);
         if (opcode == 1) { //RRQ 
             String filename = extractFilename(message);
             File file = new File("Files/" +filename);
             if (file.exists()) { 
                 // File exists, start sending the file using DATA packets
-                sendFileUsingDataPackets(file, filename);
-                
+                sendFileUsingDataPackets(file, filename); 
             }
             else{
-                byte[] errorPacket = createErrorPacket("File not found: " + filename);
+                byte[] errorPacket = createErrorPacket(opcode);
                 connections.send(connectionId, errorPacket);
                 shouldTerminate = true;
             }
@@ -76,6 +74,31 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         else if (opcode == 10){ //DISC
         }
     }
+
+    private byte[] createErrorPacket(short opcode){
+        byte [] errorMsg = null;
+        if (opcode == 1) {
+            errorMsg = ("file not found" + "/n" ).getBytes();
+        }
+        if (opcode == 2) {
+            errorMsg = ("file already exists" + "/n" ).getBytes();
+        }
+        if (opcode == 5) {
+            errorMsg = ("file not found" + "/n" ).getBytes();
+        }
+
+        if (opcode == 7) {
+            errorMsg = ("user already loged in" + "/n" ).getBytes();
+        }
+        if (opcode == 8) {
+            errorMsg = ("file not found" + "/n" ).getBytes();
+        }
+        if (opcode == 10) {
+            errorMsg = ("user not logged in" + "/n" ).getBytes();
+        }
+        return errorMsg;
+    }
+
     private void sendFileUsingDataPackets(File file, String filename) {
         try (FileInputStream fileInputStream = new FileInputStream(file)) {
             byte[] buffer = new byte[512];
@@ -85,13 +108,10 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
             while ((bytesRead = fileInputStream.read(buffer)) != -1) {
                 byte[] dataPacket = createDataPacket(blockNumber, bytesRead, buffer);
                 connections.send(connectionId, dataPacket);
-
                 // Wait for ACK from the client
                 waitForAck(blockNumber);
-
                 blockNumber++;
             }   
-
             // Print to the terminal when RRQ is complete
             System.out.println("RRQ " + filename + " complete");
         } catch (IOException e) {
@@ -117,7 +137,6 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
 
         // Copy data to the packet
         System.arraycopy(data, 0, dataPacket, 6, bytesRead);
-
         return dataPacket;
     }
 
