@@ -1,6 +1,7 @@
 package bgu.spl.net.impl.tftp;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.concurrent.ConcurrentHashMap;
 import bgu.spl.net.api.BidiMessagingProtocol;
@@ -13,6 +14,7 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
     private boolean shouldTerminate;
     private int connectionId;
     private Connections<byte[]> connections;
+    private File currentFile;  
 
     @Override
     public void start(int connectionId, Connections<byte[]> connections) {
@@ -26,11 +28,11 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
     @Override
     public void process(byte[] message) {
         short opcode = byteToShort(message);
+        
         if (opcode == 1) { //RRQ 
             String filename = extractFilename(message);
             File file = new File("Files/" +filename);
             if (file.exists()) { 
-                // File exists, start sending the file using DATA packets
                 sendFileUsingDataPackets(file, filename); 
             }
             else{
@@ -38,24 +40,31 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
                 connections.send(connectionId, errorPacket);
                 shouldTerminate = true;
             }
-
         }
-
-         else if (opcode == 2) { //WRQ
-            
-            // handleWRQ(message);
+        else if (opcode == 2) { //WRQ
+            String filename = extractFilename(message);
+            currentFile = new File("Files/" +filename);
+            if (!currentFile.exists()) {
+                sendAckPacket((short) 0);
+            } else {
+                byte[] errorPacket = createErrorPacket(opcode);
+                connections.send(connectionId, errorPacket);
+                shouldTerminate = true;
+            } 
         }
-         else if (opcode == 3) {//DATA
-            // Process DATA packet
+         else if (opcode == 3 ) { //DATA
             short blockNumber = getBlockNumber(message);
-
-            //sendAck
-            byte[] ackPacket = createAckPacket(blockNumber);
-            connections.send(connectionId, ackPacket);
-    }
+            byte[] data = extractData(message);   
+            try (FileOutputStream fileOutputStream = new FileOutputStream(currentFile, true)) {
+                fileOutputStream.write(data);
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
+            sendAckPacket(blockNumber);
+        }
             
          else if (opcode == 4) { //ACK
-           
+          // return createAckPacket();
         }
          else if (opcode == 5) { //ERROR
             
@@ -74,7 +83,13 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         else if (opcode == 10){ //DISC
         }
     }
-
+    private byte[] extractData(byte[] dataPacket) {
+        int dataStartIndex = 6;
+        int dataLength = ((dataPacket[2] & 0xFF) << 8) | (dataPacket[3] & 0xFF);        byte[] extractedData = new byte[dataLength];
+        System.arraycopy(dataPacket, dataStartIndex, extractedData, 0, dataLength);
+        return extractedData;
+    }
+    
     private byte[] createErrorPacket(short opcode){
         byte [] errorMsg = null;
         if (opcode == 1) {
@@ -119,6 +134,7 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
             // Handle IO exceptions
         }
     }
+    
 
     private byte[] createDataPacket(short blockNumber, int bytesRead, byte[] data) {
         byte[] dataPacket = new byte[6 + bytesRead];
@@ -146,19 +162,17 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         // ...
     }
 
-    
-    private byte[] createAckPacket(short blockNumber) {
-        byte[] ackPacket = new byte[4];
 
+    
+    private void sendAckPacket(short blockNumber) {
+        byte[] ackPacket = new byte[4];
         // Set opcode for ACK (opcode = 4)
         ackPacket[0] = 0;
         ackPacket[1] = 4;
-
         // Set block number
         ackPacket[2] = (byte) ((blockNumber >> 8) & 0xFF);
         ackPacket[3] = (byte) (blockNumber & 0xFF);
-
-        return ackPacket;
+        connections.send(connectionId, ackPacket);
     }
     private short getBlockNumber(byte[] message) {
         // Extract block number from DATA or ACK packet
@@ -174,6 +188,7 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         }
         return filenameBuilder.toString();
     }
+
     
     public short byteToShort (byte[] message) {
         return (short) ((message[0] << 8) | (message[1] & 0xFF));
