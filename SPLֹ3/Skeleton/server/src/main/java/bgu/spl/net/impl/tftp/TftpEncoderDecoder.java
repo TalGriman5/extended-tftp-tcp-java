@@ -31,7 +31,7 @@ public class TftpEncoderDecoder implements MessageEncoderDecoder<byte[]> {
             byte[] b = {bytes.get(2), bytes.get(3)};
             sizeData = byteToShort(b);
        }
-        else if (isData && bytes.size()> 6 && sizeData ==1){ //means error
+        else if (isData && bytes.size()> 6 && sizeData ==1){ //means data
             byte[] result = copyArray();
             bytes.clear();
             isData = false;

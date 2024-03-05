@@ -1,13 +1,12 @@
 package bgu.spl.net.impl.tftp;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
 import java.util.concurrent.ConcurrentHashMap;
 import bgu.spl.net.api.BidiMessagingProtocol;
+import bgu.spl.net.srv.Connectionimple;
 import bgu.spl.net.srv.Connections;
 
-
-class holder{
-    static ConcurrentHashMap<Integer,Boolean> ids_login = ConcurrentHashMap<>(); 
-}
 
 public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
     private boolean shouldTerminate;
@@ -19,16 +18,21 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         this.shouldTerminate = false;
         this.connectionId = connectionId;
         this.connections = connections;
-        holder.ids_login.put(connectionId,true);
+        Connectionimple.ids_login.put(connectionId,true);
     }
 
     @Override
     public void process(byte[] message) {
+        //if op code ==1
+        //check for error, connections.send(error)
+        //open file, read file as byte, sent bytes to client
         short opcode = byteToShort(message);
         if (opcode == 1) { //RRQ 
             String filename = extractFilename(message);
-            File file = new File(filename);
-            if (file.exists()) { //Error packet to listening thread
+            File file = new File("Files/" +filename);
+            if (file.exists()) { 
+                // File exists, start sending the file using DATA packets
+                sendFileUsingDataPackets(file, filename);
                 
             }
             else{
@@ -72,6 +76,57 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         else if (opcode == 10){ //DISC
         }
     }
+    private void sendFileUsingDataPackets(File file, String filename) {
+        try (FileInputStream fileInputStream = new FileInputStream(file)) {
+            byte[] buffer = new byte[512];
+            short blockNumber = 1;
+
+            int bytesRead;
+            while ((bytesRead = fileInputStream.read(buffer)) != -1) {
+                byte[] dataPacket = createDataPacket(blockNumber, bytesRead, buffer);
+                connections.send(connectionId, dataPacket);
+
+                // Wait for ACK from the client
+                waitForAck(blockNumber);
+
+                blockNumber++;
+            }   
+
+            // Print to the terminal when RRQ is complete
+            System.out.println("RRQ " + filename + " complete");
+        } catch (IOException e) {
+            e.printStackTrace();
+            // Handle IO exceptions
+        }
+    }
+
+    private byte[] createDataPacket(short blockNumber, int bytesRead, byte[] data) {
+        byte[] dataPacket = new byte[6 + bytesRead];
+
+        // Set opcode for DATA (opcode = 3)
+        dataPacket[0] = 0;
+        dataPacket[1] = 3;
+
+        // Set block number
+        dataPacket[2] = (byte) ((blockNumber >> 8) & 0xFF);
+        dataPacket[3] = (byte) (blockNumber & 0xFF);
+        
+        //Set packetSize 
+        dataPacket[4] = (byte) ((bytesRead >> 8) & 0xFF);
+        dataPacket[5] =(byte) (bytesRead & 0xFF);
+
+        // Copy data to the packet
+        System.arraycopy(data, 0, dataPacket, 6, bytesRead);
+
+        return dataPacket;
+    }
+
+    private void waitForAck(short expectedBlockNumber) {
+        // Implement logic to wait for and handle ACK from the client
+        // You may need to modify your Connections class to receive and process ACK packets
+        // ...
+    }
+
     
     private byte[] createAckPacket(short blockNumber) {
         byte[] ackPacket = new byte[4];
