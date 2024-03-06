@@ -39,7 +39,8 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         short opcode = byteToShort(message);
         
         if (opcode == 1) { //RRQ 
-            String filename = extractFilename(message);
+            byte[] fileN = Arrays.copyOfRange(message ,2, message.length-1);
+            String filename = new String(fileN, StandardCharsets.UTF_8);
             File file = new File(pathToServerDirectory +filename);
             if (file.exists()) { 
                 sendFileUsingDataPackets(file, filename); 
@@ -47,18 +48,17 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
             else{
                 byte[] errorPacket = createErrorPacket(opcode);
                 connections.send(connectionId, errorPacket);
-                shouldTerminate = true;
             }
         }
         else if (opcode == 2) { //WRQ
-            String filename = extractFilename(message);
+            byte[] fileN = Arrays.copyOfRange(message ,2, message.length-1);
+            String filename = new String(fileN, StandardCharsets.UTF_8);
             currentFile = new File(pathToServerDirectory +filename);
             if (!currentFile.exists()) {
                 sendAckPacket((short) 0);
             } else {
                 byte[] errorPacket = createErrorPacket(opcode);
                 connections.send(connectionId, errorPacket);
-                shouldTerminate = true;
             } 
         }
          else if (opcode == 3 ) { //DATA
@@ -87,12 +87,12 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
             else{
                 byte[] errorPacket = createErrorPacket(opcode);
                 connections.send(connectionId, errorPacket);
-                shouldTerminate = true;
             }
           
         }
         else if (opcode == 7) { //LOGRQ
-            String username = extractUsername(message);
+            byte[] userN = Arrays.copyOfRange(message ,2, message.length-1);
+            String username = new String(userN, StandardCharsets.UTF_8);
             if (!holder.ids_login.get(connectionId)) {
                 if (! holder.ids_name.containsValue(username)) { //username is valid
                     holder.ids_name.put(connectionId,username);
@@ -112,7 +112,8 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         }
 
         else if (opcode == 8){ //DELRQ
-            String filename = extractFilename(message);
+            byte[] fileN = Arrays.copyOfRange(message ,2, message.length-1);
+            String filename = new String(fileN, StandardCharsets.UTF_8);
             File fileToDelete = new File(pathToServerDirectory, filename);
 
             if (fileToDelete.delete()) {
@@ -120,16 +121,26 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
             sendAckPacket((short) 0);
             } else {
             // Failed to delete the file or file doesn't exist, send an ERROR packet
-            byte[] errorPacket = createErrorPacket(opcode);
-            connections.send(connectionId, errorPacket);
-            shouldTerminate = true;
+                byte[] errorPacket = createErrorPacket(opcode);
+                connections.send(connectionId, errorPacket);
             }
         }
         else if (opcode == 9){ //Bcast
+
+
         }
         else if (opcode == 10){ //DISC
+            if (holder.ids_login.containsValue(connectionId)) { //client loged in
+                sendAckPacket((short)0);
+                shouldTerminate();
+            }
+            else{ //client dont logedin
+                byte[] errorPacket = createErrorPacket(opcode);
+                connections.send(connectionId, errorPacket);
+            }
         }
     }
+
     private byte[] extractData(byte[] dataPacket) {
         int dataStartIndex = 6;
         int dataLength = ((dataPacket[2] & 0xFF) << 8) | (dataPacket[3] & 0xFF);        
@@ -137,7 +148,6 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         System.arraycopy(dataPacket, dataStartIndex, extractedData, 0, dataLength);
         return extractedData;
     }
-    
     
     private String extractUsername(byte[] message) {
         StringBuilder usernameBuilder = new StringBuilder();
@@ -295,25 +305,16 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         return (short) ((message[2] << 8) | (message[3] & 0xFF));
     }
 
-    private String extractFilename(byte[] message) {
-        StringBuilder filenameBuilder = new StringBuilder();
-        int index = 2; //first 2 bytes are opcode
-        while (index < message.length && message[index] != 0) {
-            filenameBuilder.append((char) message[index]);
-            index++;
-        }
-        return filenameBuilder.toString();
-    }
-
-    
+  
     public short byteToShort (byte[] message) {
         return (short) ((message[0] << 8) | (message[1] & 0xFF));
     }
 
     @Override
     public boolean shouldTerminate() {
+        holder.ids_login.remove(connectionId);
         this.connections.disconnect(connectionId);
-        ConnectionImpl.ids_login.remove(connectionId);
+        shouldTerminate = true;
         return shouldTerminate;
     } 
 }
