@@ -5,33 +5,16 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class Connectionimple<T> implements Connections<T> {
-    private static Connectionimple instance = null;
     private ConcurrentHashMap<Integer, ConnectionHandler<T>> connectionsMap;
-    private ConcurrentHashMap<Integer,Boolean> ids_login;
-    //private ConcurrentHashMap<Integer,String> ids_name = new ConcurrentHashMap<>(); 
     private int id = 0;
 
     private Connectionimple(){
         connectionsMap = new ConcurrentHashMap<>();
-        ids_login = new ConcurrentHashMap<>();
-    }
-
-    public static synchronized Connectionimple getInstance(){
-        if(instance == null){
-            instance = new Connectionimple<>();
-        }
-        return instance;
-    }
-
-    public synchronized int getId(){
-        int temp = id;
-        id++;
-        return temp;
     }
 
     public boolean connect(int connectionId, ConnectionHandler<T> handler){
         connectionsMap.put(connectionId, handler);
-        return true; //to check
+        return true; 
     }
 
     public boolean send(int connectionId, T msg){
@@ -53,4 +36,11 @@ public class Connectionimple<T> implements Connections<T> {
             }
         }
     }
+
+    public synchronized int getId(){
+        int temp = id;
+        id++;
+        return temp;
+    }
+
 }

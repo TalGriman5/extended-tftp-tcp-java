@@ -3,13 +3,19 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.util.Arrays;
 import java.util.concurrent.ConcurrentHashMap;
 import bgu.spl.net.api.BidiMessagingProtocol;
+import bgu.spl.net.srv.ConnectionHandler;
 import bgu.spl.net.srv.Connectionimple;
 import bgu.spl.net.srv.Connections;
 
-
+class holder{
+    static ConcurrentHashMap<Integer,Boolean> ids_login  = new ConcurrentHashMap<>();
+    static ConcurrentHashMap<Integer,String> ids_name = new ConcurrentHashMap<>();
+}
 
 public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
     private boolean shouldTerminate;
@@ -18,16 +24,13 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
     private File currentFile;
     private String pathToServerDirectory;
 
-
     @Override
     public void start(int connectionId, Connections<byte[]> connections) {
         this.shouldTerminate = false;
         this.connectionId = connectionId;
         this.connections = connections;
-        Connectionimple<T> connectionImpl = Connectionimple.getInstance();
-        connectionImpl.ids_login.put(connectionId,true);
+        holder.ids_login.put (connectionId, false);
         this.pathToServerDirectory = ".." + File.separator + ".." + File.separator + ".." + File.separator + ".." + File.separator + ".." + File.separator + ".." + File.separator + ".." + File.separator + ".." + File.separator + "Flies";
-
     }
 
     @Override
@@ -88,8 +91,25 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
           
         }
         else if (opcode == 7) { //LOGRQ
-
+            String username = extractUsername(message);
+            if (!holder.ids_login.get(connectionId)) {
+                if (! holder.ids_name.containsValue(username)) { //username is valid
+                    holder.ids_name.put(connectionId,username);
+                    holder.ids_login.replace(connectionId, true);
+                    byte [] ack = {0,4,0};
+                    connections.send(connectionId, ack);
+                }
+                else{ //not legal username
+                    byte[] mes = "not legal username".getBytes();
+                    connections.send(connectionId, mes);
+                }
+            }
+            else { //already loged in
+                byte[] mes = "already logedin".getBytes();
+                connections.send(connectionId, mes);
+            }
         }
+
         else if (opcode == 8){ //DELRQ
             String filename = extractFilename(message);
             File fileToDelete = new File(pathToServerDirectory, filename);
@@ -139,6 +159,17 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         }
         return errorMsg;
     }
+    private String extractUsername(byte[] message) {
+        StringBuilder usernameBuilder = new StringBuilder();
+        int index = 2; // Skip the first 2 bytes (opcode)
+        
+        while (index < message.length && message[index] != 0) {
+            usernameBuilder.append((char) message[index]);
+            index++;
+        }
+        return usernameBuilder.toString();
+    }
+    
 
     private void sendFileUsingDataPackets(File file, String filename) {
         try (FileInputStream fileInputStream = new FileInputStream(file)) {
@@ -266,7 +297,7 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
     @Override
     public boolean shouldTerminate() {
         this.connections.disconnect(connectionId);
-        holder.ids_login.remove(connectionId);
+        ConnectionImpl.ids_login.remove(connectionId);
         return shouldTerminate;
     } 
 }
