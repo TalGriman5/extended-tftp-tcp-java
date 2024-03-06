@@ -5,6 +5,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.concurrent.ConcurrentHashMap;
 import bgu.spl.net.api.BidiMessagingProtocol;
@@ -131,34 +132,13 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
     }
     private byte[] extractData(byte[] dataPacket) {
         int dataStartIndex = 6;
-        int dataLength = ((dataPacket[2] & 0xFF) << 8) | (dataPacket[3] & 0xFF);        byte[] extractedData = new byte[dataLength];
+        int dataLength = ((dataPacket[2] & 0xFF) << 8) | (dataPacket[3] & 0xFF);        
+        byte[] extractedData = new byte[dataLength];
         System.arraycopy(dataPacket, dataStartIndex, extractedData, 0, dataLength);
         return extractedData;
     }
     
-    private byte[] createErrorPacket(short opcode){
-        byte [] errorMsg = null;
-        if (opcode == 1) {
-            errorMsg = ("file not found" + "/n" ).getBytes();
-        }
-        if (opcode == 2) {
-            errorMsg = ("file already exists" + "/n" ).getBytes();
-        }
-        if (opcode == 5) {
-            errorMsg = ("file not found" + "/n" ).getBytes();
-        }
-
-        if (opcode == 7) {
-            errorMsg = ("user already loged in" + "/n" ).getBytes();
-        }
-        if (opcode == 8) {
-            errorMsg = ("file not found" + "/n" ).getBytes();
-        }
-        if (opcode == 10) {
-            errorMsg = ("user not logged in" + "/n" ).getBytes();
-        }
-        return errorMsg;
-    }
+    
     private String extractUsername(byte[] message) {
         StringBuilder usernameBuilder = new StringBuilder();
         int index = 2; // Skip the first 2 bytes (opcode)
@@ -169,7 +149,43 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         }
         return usernameBuilder.toString();
     }
-    
+
+    private byte[] createErrorPacket(short opcode) {
+        short errorCode;
+        String errorMessage;
+        // Determine the lowest error code based on your logic
+        if (opcode==1||opcode==8) {
+            errorCode = 1;
+            errorMessage = "File not found";
+        }
+        else if (opcode==6) {
+            errorCode = 2;
+            errorMessage = "Access violation";
+        }
+        else if (opcode==2) {
+            errorCode = 5;
+            errorMessage = "File already exists";
+        }
+        else if () { //to change according to LOGRQ implemetation
+            errorCode = 6;
+            errorMessage = "User not logged in";
+        }
+        else if (opcode==7) {
+            errorCode = 7;
+            errorMessage = "User already logged in";
+        } 
+        // Append the zero byte to the error message
+        errorMessage += '\0';
+        // Create the error packet
+        byte[] errorPacket = new byte[6 + errorMessage.length()];
+        errorPacket[0] = 0;
+        errorPacket[1] = 5;
+        errorPacket[2] = (byte) ((errorCode >> 8) & 0xFF);
+        errorPacket[3] = (byte) (errorCode & 0xFF);
+        // Copy the error message to the packet
+        System.arraycopy(errorMessage.getBytes(StandardCharsets.UTF_8), 0, errorPacket, 4, errorMessage.length());
+        return errorPacket;
+    }
 
     private void sendFileUsingDataPackets(File file, String filename) {
         try (FileInputStream fileInputStream = new FileInputStream(file)) {
