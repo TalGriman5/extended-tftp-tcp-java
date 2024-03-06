@@ -24,6 +24,7 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
     private Connections<byte[]> connections;
     private File currentFile;
     private String pathToServerDirectory;
+    private boolean loggedIn;
 
     @Override
     public void start(int connectionId, Connections<byte[]> connections) {
@@ -32,6 +33,7 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         this.connections = connections;
         holder.ids_login.put (connectionId, false);
         this.pathToServerDirectory = ".." + File.separator + ".." + File.separator + ".." + File.separator + ".." + File.separator + ".." + File.separator + ".." + File.separator + ".." + File.separator + ".." + File.separator + "Flies";
+        this.loggedIn = false;
     }
 
     @Override
@@ -42,11 +44,17 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
             byte[] fileN = Arrays.copyOfRange(message ,2, message.length-1);
             String filename = new String(fileN, StandardCharsets.UTF_8);
             File file = new File(pathToServerDirectory +filename);
-            if (file.exists()) { 
+            if (file.exists()&& loggedIn) { 
                 sendFileUsingDataPackets(file, filename); 
             }
-            else{
-                byte[] errorPacket = createErrorPacket(opcode);
+            else if(!file.exists()){
+                String msg = "File not found";
+                byte[] errorPacket = createErrorPacket(opcode,msg);
+                connections.send(connectionId, errorPacket);
+            }
+            else if(file.exists()&& !loggedIn){
+                String msg = "User not logged in";
+                byte[] errorPacket = createErrorPacket(opcode,msg);
                 connections.send(connectionId, errorPacket);
             }
         }
@@ -54,12 +62,20 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
             byte[] fileN = Arrays.copyOfRange(message ,2, message.length-1);
             String filename = new String(fileN, StandardCharsets.UTF_8);
             currentFile = new File(pathToServerDirectory +filename);
-            if (!currentFile.exists()) {
+            if (!currentFile.exists() && loggedIn) {
                 sendAckPacket((short) 0);
-            } else {
-                byte[] errorPacket = createErrorPacket(opcode);
-                connections.send(connectionId, errorPacket);
             } 
+            else if(currentFile.exists()) {
+                String msg = "File already exists";
+                byte[] errorPacket = createErrorPacket(opcode,msg);
+                connections.send(connectionId, errorPacket);
+            }
+            else if(!loggedIn){
+                String msg = "User not logged in";
+                byte[] errorPacket = createErrorPacket(opcode,msg);
+                connections.send(connectionId, errorPacket);
+            }
+             
         }
          else if (opcode == 3 ) { //DATA
             short blockNumber = getBlockNumber(message);
@@ -81,14 +97,20 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
          else if (opcode == 6) { //DIRQ
             // Create a File object representing the "Files" directory with the updated relative path
             File directory = new File(pathToServerDirectory);
-            if(directory.isDirectory()&& directory.list().length > 0 ){
-                sendDirectoryListing(directory);
+            File[] files = directory.listFiles();
+            if(directory.isDirectory() && files.length > 0 && loggedIn){
+                sendDirectoryListing(files);
             }
-            else{
-                byte[] errorPacket = createErrorPacket(opcode);
+            else if(!directory.isDirectory()|| !(files.length > 0)){
+                String msg = "Directory is empty / does not exist";
+                byte[] errorPacket = createErrorPacket(opcode,msg);
                 connections.send(connectionId, errorPacket);
             }
-          
+            else if(!loggedIn){
+                String msg = "User not logged in";
+                byte[] errorPacket = createErrorPacket(opcode,msg);
+                connections.send(connectionId, errorPacket);
+            }    
         }
         else if (opcode == 7) { //LOGRQ
             byte[] userN = Arrays.copyOfRange(message ,2, message.length-1);
@@ -99,15 +121,18 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
                     holder.ids_login.replace(connectionId, true);
                     byte [] ack = {0,4,0};
                     connections.send(connectionId, ack);
+                    loggedIn = true;
                 }
                 else{ //not legal username
-                    byte[] mes = "not legal username".getBytes();
-                    connections.send(connectionId, mes);
+                    String msg = "username is already taken";
+                    byte[] errorPacket = createErrorPacket(opcode, msg);
+                    connections.send(connectionId, errorPacket);
                 }
             }
-            else { //already loged in
-                byte[] mes = "already logedin".getBytes();
-                connections.send(connectionId, mes);
+            else { //already logged in
+                String msg = "already logged in";
+                byte[] errorPacket = createErrorPacket(opcode, msg);
+                connections.send(connectionId, errorPacket);
             }
         }
 
@@ -116,12 +141,19 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
             String filename = new String(fileN, StandardCharsets.UTF_8);
             File fileToDelete = new File(pathToServerDirectory, filename);
 
-            if (fileToDelete.delete()) {
+            if (fileToDelete.delete() && loggedIn) {
             // File deleted successfully, send ACK with block number 0
             sendAckPacket((short) 0);
-            } else {
+            }
+             else if(!fileToDelete.exists()) {
             // Failed to delete the file or file doesn't exist, send an ERROR packet
-                byte[] errorPacket = createErrorPacket(opcode);
+                String msg = "File not found";
+                byte[] errorPacket = createErrorPacket(opcode,msg);
+                connections.send(connectionId, errorPacket);
+            }
+            else if(!loggedIn){
+                String msg = "User not logged in";
+                byte[] errorPacket = createErrorPacket(opcode,msg);
                 connections.send(connectionId, errorPacket);
             }
         }
@@ -130,12 +162,13 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
 
         }
         else if (opcode == 10){ //DISC
-            if (holder.ids_login.containsValue(connectionId)) { //client loged in
+            if (holder.ids_login.containsValue(connectionId) && loggedIn) { //client loged in
                 sendAckPacket((short)0);
                 shouldTerminate();
             }
-            else{ //client dont logedin
-                byte[] errorPacket = createErrorPacket(opcode);
+            else{ //client is not logged in
+                String msg = "User not logged in";
+                byte[] errorPacket = createErrorPacket(opcode,msg);
                 connections.send(connectionId, errorPacket);
             }
         }
@@ -160,40 +193,33 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         return usernameBuilder.toString();
     }
 
-    private byte[] createErrorPacket(short opcode) {
-        short errorCode;
-        String errorMessage;
-        // Determine the lowest error code based on your logic
-        if (opcode==1||opcode==8) {
-            errorCode = 1;
-            errorMessage = "File not found";
+    private byte[] createErrorPacket(short opcode, String error_msg) {
+        short errorCode=0;
+        if (opcode==6) {
+            errorCode = 0;
         }
-        else if (opcode==6) {
-            errorCode = 2;
-            errorMessage = "Access violation";
+        else if (opcode==1||opcode==8) {
+            errorCode = 1;
         }
         else if (opcode==2) {
             errorCode = 5;
-            errorMessage = "File already exists";
         }
-        else if () { //to change according to LOGRQ implemetation
+        else if (opcode!=7 && !loggedIn) { 
             errorCode = 6;
-            errorMessage = "User not logged in";
         }
         else if (opcode==7) {
             errorCode = 7;
-            errorMessage = "User already logged in";
         } 
         // Append the zero byte to the error message
-        errorMessage += '\0';
+        error_msg += '\0';
         // Create the error packet
-        byte[] errorPacket = new byte[6 + errorMessage.length()];
+        byte[] errorPacket = new byte[6 + error_msg.length()];
         errorPacket[0] = 0;
         errorPacket[1] = 5;
         errorPacket[2] = (byte) ((errorCode >> 8) & 0xFF);
         errorPacket[3] = (byte) (errorCode & 0xFF);
         // Copy the error message to the packet
-        System.arraycopy(errorMessage.getBytes(StandardCharsets.UTF_8), 0, errorPacket, 4, errorMessage.length());
+        System.arraycopy(error_msg.getBytes(StandardCharsets.UTF_8), 0, errorPacket, 4, error_msg.length());
         return errorPacket;
     }
 
@@ -218,12 +244,10 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         }
     }
 
-    private void sendDirectoryListing(File directory) {
-        File[] files = directory.listFiles();
+    private void sendDirectoryListing(File[] directoryFiles) {
         StringBuilder directoryListing = new StringBuilder();
-    
-        if (files != null) {
-            for (File file : files) {
+        if (directoryFiles!= null) {
+            for (File file : directoryFiles) {
                 if (file.isFile()) {
                     directoryListing.append(file.getName()).append("\0");
                 }
