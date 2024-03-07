@@ -13,6 +13,8 @@ public abstract class BaseServer<T> implements Server<T> {
     private final Supplier<BidiMessagingProtocol<T>> protocolFactory;
     private final Supplier<MessageEncoderDecoder<T>> encdecFactory;
     private ServerSocket sock;
+    private int ids = 0;
+    private Connectionimple<byte[]> connections = new Connectionimple<byte[]>();
 
     public BaseServer(
             int port,
@@ -40,6 +42,8 @@ public abstract class BaseServer<T> implements Server<T> {
                         clientSock,
                         encdecFactory.get(),
                         protocolFactory.get());
+                handler.init(ids,(Connectionimple<T>) connections);
+                ids++;
                 execute(handler);
             }
         } catch (IOException ex) {

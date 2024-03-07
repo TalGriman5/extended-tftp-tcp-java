@@ -22,8 +22,6 @@ public class BlockingConnectionHandler<T> implements Runnable, ConnectionHandler
         this.sock = sock;
         this.encdec = reader;
         this.protocol = protocol;
-        Connections.connect(connectionId, this);
-        //protocol.start(connections.getInstance().getId(), connections.getInstance());
     }
 
     @Override
@@ -62,5 +60,10 @@ public class BlockingConnectionHandler<T> implements Runnable, ConnectionHandler
                 out.flush();
             }
         } catch (IOException ignored){}
+    }
+
+    public void init(int ids, Connectionimple<T> connections) {
+        protocol.start(ids, connections);
+        connections.connect(ids, this);
     }
 }

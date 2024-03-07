@@ -6,9 +6,9 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class Connectionimple<T> implements Connections<T> {
     private ConcurrentHashMap<Integer, ConnectionHandler<T>> connectionsMap;
-    private int id = 0;
+    
 
-    private Connectionimple(){
+    public Connectionimple(){
         connectionsMap = new ConcurrentHashMap<>();
     }
 
@@ -36,11 +36,11 @@ public class Connectionimple<T> implements Connections<T> {
             }
         }
     }
-
-    public synchronized int getId(){
-        int temp = id;
-        id++;
-        return temp;
+    //connected
+    public void broadCast(T msg){
+        for(int i = 0; i < connectionsMap.size(); i++){
+            connectionsMap.get(i).send(msg);
+        }
     }
 
 }

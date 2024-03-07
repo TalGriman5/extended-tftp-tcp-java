@@ -36,7 +36,7 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         this.connectionId = connectionId;
         this.connections = connections;
         holder.ids_login.put (connectionId, false);
-        this.pathToServerDirectory = ".." + File.separator + ".." + File.separator + ".." + File.separator + ".." + File.separator + ".." + File.separator + ".." + File.separator + ".." + File.separator + ".." + File.separator + "Flies";
+        this.pathToServerDirectory = "Flies" + File.separator;
         this.loggedIn = false;
         this.fileBuffer = new ByteArrayOutputStream();
     }
@@ -45,6 +45,7 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
     public void process(byte[] message) {
         short opcode = byteToShort(message);
         
+
         if (opcode == 1) { //RRQ 
             byte[] fileN = Arrays.copyOfRange(message ,2, message.length-1);
             String filename = new String(fileN, StandardCharsets.UTF_8);
@@ -128,7 +129,8 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
                 else{
                     sendFileUsingDataPackets(fileBuffer.toByteArray());
                 }
-            } else { // Received an unexpected ACK block number
+            }
+             else { // Received an unexpected ACK block number
                 String msg = "Unexpected ACK block number";
                 byte[] errorPacket = createErrorPacket(opcode, msg);
                 connections.send(connectionId, errorPacket);
@@ -184,7 +186,8 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
 
             if (fileToDelete.delete() && loggedIn) {
             // File deleted successfully, send ACK with block number 0
-            sendAckPacket((short) 0);
+                broadcast(false, filename);
+                sendAckPacket((short) 0);
             }
              else if(!fileToDelete.exists()) {
             // Failed to delete the file or file doesn't exist, send an ERROR packet
@@ -218,6 +221,7 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         try (FileOutputStream fileOutputStream = new FileOutputStream(currentFile, true)) {
             fileBuffer.writeTo(fileOutputStream);
             fileBuffer.reset(); // Clear the buffer after writing to the file
+            broadcast(true, currentFile.getName());
         } catch (IOException e) {
             e.printStackTrace();
         }
@@ -293,6 +297,7 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
             return;
         }
         currentFile = null;
+        lastAckBlockNumber = 1;
         sendFileUsingDataPackets(fileBuffer.toByteArray());
 
     }
@@ -339,8 +344,9 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
     }
 
     private byte[] readFileToByteArray(File file) throws IOException {
-        try (FileInputStream fis = new FileInputStream(file); ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
-            byte[] buffer = new byte[512]; // Adjusted buffer size to 512 bytes
+        try (FileInputStream fis = new FileInputStream(file);
+         ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[512]; 
             int bytesRead;
     
             while ((bytesRead = fis.read(buffer)) != -1) {
@@ -358,9 +364,25 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
 
     @Override
     public boolean shouldTerminate() {
-        holder.ids_login.remove(connectionId);
+        holder.ids_login.put(connectionId, false);
         this.connections.disconnect(connectionId);
         shouldTerminate = true;
         return shouldTerminate;
     } 
+
+    //logged in
+    public void broadcast(boolean isAdded, String fileName){
+        byte[] bytes = new byte[2+1+fileName.length()+1];
+        bytes[0] = 0;
+        bytes[1] = 9;
+        if(isAdded) bytes[2] = 1;
+        else  bytes[2] = 0;
+        System.arraycopy(fileName.getBytes(StandardCharsets.UTF_8), 0, bytes, 3, fileName.getBytes().length);
+        bytes[bytes.length-1] = 0;
+        for(Integer id: holder.ids_login.keySet()){
+            if(holder.ids_login.get(id))
+                connections.send( id,bytes);
+        }
+    
+    }
 }
