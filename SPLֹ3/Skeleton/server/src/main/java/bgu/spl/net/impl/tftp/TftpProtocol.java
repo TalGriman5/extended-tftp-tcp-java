@@ -1,4 +1,5 @@
 package bgu.spl.net.impl.tftp;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -27,6 +28,7 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
     private boolean loggedIn;
     int expectedBlockNumber ;
     short lastAckBlockNumber;
+    private ByteArrayOutputStream fileBuffer;
 
     @Override
     public void start(int connectionId, Connections<byte[]> connections) {
@@ -36,6 +38,7 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         holder.ids_login.put (connectionId, false);
         this.pathToServerDirectory = ".." + File.separator + ".." + File.separator + ".." + File.separator + ".." + File.separator + ".." + File.separator + ".." + File.separator + ".." + File.separator + ".." + File.separator + "Flies";
         this.loggedIn = false;
+        this.fileBuffer = new ByteArrayOutputStream();
     }
 
     @Override
@@ -48,7 +51,11 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
             currentFile = new File(pathToServerDirectory +filename);
             if (currentFile.exists() && loggedIn) {  //server have the file 
                 lastAckBlockNumber = 1;
-                sendFileUsingDataPackets(); 
+                try {
+                    sendFileUsingDataPackets(readFileToByteArray(currentFile));
+                } catch (IOException e) {
+                    e.printStackTrace();
+                } 
             }
             else if(!currentFile.exists()){
                 String msg = "File not found";
@@ -85,14 +92,18 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
             if (currentFile != null){
                 short blockNumber = getBlockNumber(message);
                 if (blockNumber == expectedBlockNumber)  {
-                    byte[] data = extractData(message);   
-                    try (FileOutputStream fileOutputStream = new FileOutputStream(currentFile, true)) {
-                        fileOutputStream.write(data);
+                    byte[] data = extractData(message);
+                    // Write the data to the buffer
+                    try {
+                        fileBuffer.write(data);
                     } catch (IOException e) {
                         e.printStackTrace();
-                    }
+                    }   
                     sendAckPacket(blockNumber);
                     boolean isLastPacket = data.length < 512;
+                    if (isLastPacket) {
+                        saveBufferToFile();
+                    }
                     if (! isLastPacket) {
                         expectedBlockNumber++;
                     }  
@@ -107,7 +118,16 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         else if (opcode == 4) { //ACK
             short blockNumber = getBlockNumber(message);
             if (blockNumber == lastAckBlockNumber-1) { //transfer sucess
-                sendFileUsingDataPackets(); 
+                if(currentFile != null){
+                try {
+                    sendFileUsingDataPackets(readFileToByteArray(currentFile));
+                } catch (IOException e) {
+                    e.printStackTrace();
+                }
+                }
+                else{
+                    sendFileUsingDataPackets(fileBuffer.toByteArray());
+                }
             } else { // Received an unexpected ACK block number
                 String msg = "Unexpected ACK block number";
                 byte[] errorPacket = createErrorPacket(opcode, msg);
@@ -194,6 +214,14 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
             }
         }
     }
+    private void saveBufferToFile() {
+        try (FileOutputStream fileOutputStream = new FileOutputStream(currentFile, true)) {
+            fileBuffer.writeTo(fileOutputStream);
+            fileBuffer.reset(); // Clear the buffer after writing to the file
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
 
     private byte[] extractData(byte[] dataPacket) {
         int dataStartIndex = 6;
@@ -203,17 +231,6 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         return extractedData;
     }
     
-    private String extractUsername(byte[] message) {
-        StringBuilder usernameBuilder = new StringBuilder();
-        int index = 2; // Skip the first 2 bytes (opcode)
-        
-        while (index < message.length && message[index] != 0) {
-            usernameBuilder.append((char) message[index]);
-            index++;
-        }
-        return usernameBuilder.toString();
-    }
-
     private byte[] createErrorPacket(short opcode, String error_msg) {
         short errorCode=0;
         if (opcode==6 | opcode==3) {
@@ -244,60 +261,40 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         return errorPacket;
     }
 
-    private void sendFileUsingDataPackets() {
-        byte[] buffer = new byte[512];
-        int bytesRead;
-        try (FileInputStream fileInputStream = new FileInputStream(currentFile)) {
-            fileInputStream.skip(512 * (lastAckBlockNumber - 1)); 
-            if ((bytesRead = fileInputStream.read(buffer)) != -1) {
-                byte[] dataPacket = createDataPacket(lastAckBlockNumber, bytesRead, buffer);
-                connections.send(connectionId, dataPacket);
-                lastAckBlockNumber++; 
-            }     
-        } catch (IOException e) {
-            e.printStackTrace();
+    private void sendFileUsingDataPackets(byte[] data) {
+        int offset = 512 * (lastAckBlockNumber - 1);
+        int remainingBytes = data.length - offset;
+    
+        if (remainingBytes > 0) {
+            byte[] buffer = new byte[Math.min(512, remainingBytes)];
+            System.arraycopy(data, offset, buffer, 0, buffer.length);
+    
+            byte[] dataPacket = createDataPacket(lastAckBlockNumber, buffer.length, buffer);
+            connections.send(connectionId, dataPacket);
+            lastAckBlockNumber++;
         }
     }
 
     private void sendDirectoryListing(File[] directoryFiles) {
         StringBuilder directoryListing = new StringBuilder();
-        if (directoryFiles!= null) {
+        if (directoryFiles != null) {
             for (File file : directoryFiles) {
-                if (file.isFile()) {
+                if (file.isFile() ){
                     directoryListing.append(file.getName()).append("\0");
                 }
             }
         }
     
-        // Convert the directory listing to bytes
-        byte[] directoryBytes = directoryListing.toString().getBytes();
-        int maxPacketSize = 512;
-    
-        // If the directory listing is larger than the maximum packet size, send in chunks
-        if (directoryBytes.length > maxPacketSize) {
-            // Calculate the number of chunks needed
-            int numChunks = (int) Math.ceil((double) directoryBytes.length / maxPacketSize);
-    
-            for (int chunkNumber = 0; chunkNumber < numChunks; chunkNumber++) {
-                // Calculate the offset and length for the current chunk
-                int startIndex = chunkNumber * maxPacketSize;
-                int length = Math.min(maxPacketSize, directoryBytes.length - startIndex);
-                
-                // Extract the current chunk
-                byte[] chunk = Arrays.copyOfRange(directoryBytes, startIndex, startIndex + length);
-    
-                // Create a DATA packet for DIRQ with the current chunk as payload
-                byte[] dataPacket = createDataPacket((short) (chunkNumber + 1), length, chunk);
-                
-                // Send the DATA packet to the client
-                connections.send(connectionId, dataPacket);
-            }
-        } 
-        else {
-            // If the directory listing fits in a single packet, send as a single DATA packet
-            byte[] dataPacket = createDataPacket((short) 1, 1, directoryBytes);
-            connections.send(connectionId, dataPacket);
+        // Write the directory listing to the existing buffer
+        try {
+            fileBuffer.write(directoryListing.toString().getBytes());
+        } catch (IOException e) {
+            e.printStackTrace();
+            return;
         }
+        currentFile = null;
+        sendFileUsingDataPackets(fileBuffer.toByteArray());
+
     }
     
 
@@ -340,6 +337,24 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
     public short byteToShort (byte[] message) {
         return (short) ((message[0] << 8) | (message[1] & 0xFF));
     }
+
+    private byte[] readFileToByteArray(File file) throws IOException {
+        try (FileInputStream fis = new FileInputStream(file); ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[512]; // Adjusted buffer size to 512 bytes
+            int bytesRead;
+    
+            while ((bytesRead = fis.read(buffer)) != -1) {
+                bos.write(buffer, 0, bytesRead);
+            }
+    
+            return bos.toByteArray();
+        }
+            catch (IOException e) {
+                e.printStackTrace();  
+                return new byte[0];    // Return an empty byte array or handle the error appropriately
+            }
+        }
+    
 
     @Override
     public boolean shouldTerminate() {
