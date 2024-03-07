@@ -26,9 +26,10 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
     private File currentFile;
     private String pathToServerDirectory;
     private boolean loggedIn;
-    int expectedBlockNumber ;
-    short lastAckBlockNumber;
+    private int expectedBlockNumber ;
+    private short lastAckBlockNumber;
     private ByteArrayOutputStream fileBuffer;
+    private byte [] fileRead;
 
     @Override
     public void start(int connectionId, Connections<byte[]> connections) {
@@ -52,11 +53,8 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
             currentFile = new File(pathToServerDirectory +filename);
             if (currentFile.exists() && loggedIn) {  //server have the file 
                 lastAckBlockNumber = 1;
-                try {
-                    sendFileUsingDataPackets(readFileToByteArray(currentFile));
-                } catch (IOException e) {
-                    e.printStackTrace();
-                } 
+                readFileToByteArray(currentFile);
+                sendFileUsingDataPackets();
             }
             else if(!currentFile.exists()){
                 String msg = "File not found";
@@ -104,6 +102,7 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
                     boolean isLastPacket = data.length < 512;
                     if (isLastPacket) {
                         saveBufferToFile();
+                        broadcast(true, currentFile.getName());
                     }
                     if (! isLastPacket) {
                         expectedBlockNumber++;
@@ -120,13 +119,9 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
             short blockNumber = getBlockNumber(message);
             if (blockNumber == lastAckBlockNumber-1) { //transfer sucess
                 if(currentFile != null){
-                try {
-                    sendFileUsingDataPackets(readFileToByteArray(currentFile));
-                } catch (IOException e) {
-                    e.printStackTrace();
+                    sendFileUsingDataPackets(fileRead);  
                 }
-                }
-                else{
+                else{ //in case of dirq
                     sendFileUsingDataPackets(fileBuffer.toByteArray());
                 }
             }
@@ -162,8 +157,7 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
                 if (!holder.ids_name.containsValue(username)) { //username is valid
                     holder.ids_name.put(connectionId,username);
                     holder.ids_login.replace(connectionId, true);
-                    byte [] ack = {0,4,0};
-                    connections.send(connectionId, ack);
+                    sendAckPacket((short)0 );
                     loggedIn = true;
                 }
                 else{ //not legal username
@@ -185,12 +179,10 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
             File fileToDelete = new File(pathToServerDirectory, filename);
 
             if (fileToDelete.delete() && loggedIn) {
-            // File deleted successfully, send ACK with block number 0
                 broadcast(false, filename);
                 sendAckPacket((short) 0);
             }
              else if(!fileToDelete.exists()) {
-            // Failed to delete the file or file doesn't exist, send an ERROR packet
                 String msg = "File not found";
                 byte[] errorPacket = createErrorPacket(opcode,msg);
                 connections.send(connectionId, errorPacket);
@@ -201,10 +193,7 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
                 connections.send(connectionId, errorPacket);
             }
         }
-        else if (opcode == 9){ //Bcast
-
-
-        }
+        
         else if (opcode == 10){ //DISC
             if (holder.ids_login.containsValue(connectionId) && loggedIn) { //client loged in
                 sendAckPacket((short)0);
@@ -217,11 +206,10 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
             }
         }
     }
-    private void saveBufferToFile() {
+    private void saveBufferToFile() { 
         try (FileOutputStream fileOutputStream = new FileOutputStream(currentFile, true)) {
             fileBuffer.writeTo(fileOutputStream);
             fileBuffer.reset(); // Clear the buffer after writing to the file
-            broadcast(true, currentFile.getName());
         } catch (IOException e) {
             e.printStackTrace();
         }
@@ -265,9 +253,9 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         return errorPacket;
     }
 
-    private void sendFileUsingDataPackets(byte[] data) {
+    private void sendFileUsingDataPackets(byte [] data) {
         int offset = 512 * (lastAckBlockNumber - 1);
-        int remainingBytes = data.length - offset;
+        int remainingBytes = fileRead.length - offset;
     
         if (remainingBytes > 0) {
             byte[] buffer = new byte[Math.min(512, remainingBytes)];
@@ -343,25 +331,21 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         return (short) ((message[0] << 8) | (message[1] & 0xFF));
     }
 
-    private byte[] readFileToByteArray(File file) throws IOException {
+    private void readFileToByteArray(File file) throws IOException {
         try (FileInputStream fis = new FileInputStream(file);
-         ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
+        ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
             byte[] buffer = new byte[512]; 
             int bytesRead;
-    
             while ((bytesRead = fis.read(buffer)) != -1) {
                 bos.write(buffer, 0, bytesRead);
             }
-    
-            return bos.toByteArray();
+            fileRead = bos.toByteArray();
         }
-            catch (IOException e) {
-                e.printStackTrace();  
-                return new byte[0];    // Return an empty byte array or handle the error appropriately
-            }
+        catch (IOException e) {
+            e.printStackTrace(); 
         }
+    }
     
-
     @Override
     public boolean shouldTerminate() {
         holder.ids_login.put(connectionId, false);
@@ -384,5 +368,5 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
                 connections.send( id,bytes);
         }
     
-    }
+    } 
 }
