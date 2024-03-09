@@ -1,7 +1,6 @@
 package bgu.spl.net.impl.tftp;
 
 import java.io.BufferedReader;
-import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 
@@ -20,8 +19,8 @@ public class KeyboardThread implements Runnable {
         //short opcode =  byteToShort(Bytemsg);
         if(msgs[0].equals("LOGRQ")){
             byte[] logrqPacket = buildPacket((short) 7, msgs [1]); 
-            connections
         }
+
         if(msgs[0].equals("DELRQ")){
             byte[] DelrqPacket = buildPacket((short) 8, msgs [1]);
         }

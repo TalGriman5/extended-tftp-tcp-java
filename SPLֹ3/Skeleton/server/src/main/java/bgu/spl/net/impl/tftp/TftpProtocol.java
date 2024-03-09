@@ -4,14 +4,11 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.net.ServerSocket;
-import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.concurrent.ConcurrentHashMap;
+
 import bgu.spl.net.api.BidiMessagingProtocol;
-import bgu.spl.net.srv.ConnectionHandler;
-import bgu.spl.net.srv.Connectionimple;
 import bgu.spl.net.srv.Connections;
 
 class holder{
@@ -54,7 +51,7 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
             if (currentFile.exists() && loggedIn) {  //server have the file 
                 lastAckBlockNumber = 1;
                 readFileToByteArray(currentFile);
-                sendFileUsingDataPackets();
+                sendFileUsingDataPackets(fileRead);
             }
             else if(!currentFile.exists()){
                 String msg = "File not found";
@@ -153,10 +150,10 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         else if (opcode == 7) { //LOGRQ
             byte[] userN = Arrays.copyOfRange(message ,2, message.length-1);
             String username = new String(userN, StandardCharsets.UTF_8);
-            if (!holder.ids_login.get(connectionId)) {
+            if (!holder.ids_login.containsKey(connectionId)) {
                 if (!holder.ids_name.containsValue(username)) { //username is valid
                     holder.ids_name.put(connectionId,username);
-                    holder.ids_login.replace(connectionId, true);
+                    holder.ids_login.put(connectionId, true);
                     sendAckPacket((short)0 );
                     loggedIn = true;
                 }
@@ -195,7 +192,7 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         }
         
         else if (opcode == 10){ //DISC
-            if (holder.ids_login.containsValue(connectionId) && loggedIn) { //client loged in
+            if (holder.ids_login.containsKey(connectionId) && loggedIn) { //client loged in
                 sendAckPacket((short)0);
                 shouldTerminate();
             }
@@ -331,7 +328,7 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         return (short) ((message[0] << 8) | (message[1] & 0xFF));
     }
 
-    private void readFileToByteArray(File file) throws IOException {
+    private void readFileToByteArray(File file){
         try (FileInputStream fis = new FileInputStream(file);
         ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
             byte[] buffer = new byte[512]; 
@@ -348,7 +345,8 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
     
     @Override
     public boolean shouldTerminate() {
-        holder.ids_login.put(connectionId, false);
+        holder.ids_login.put(connectionId,false);
+        holder.ids_name.remove(connectionId);
         this.connections.disconnect(connectionId);
         shouldTerminate = true;
         return shouldTerminate;
