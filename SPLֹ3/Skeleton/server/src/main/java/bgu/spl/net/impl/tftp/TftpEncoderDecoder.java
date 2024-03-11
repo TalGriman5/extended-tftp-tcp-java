@@ -44,13 +44,6 @@ public class TftpEncoderDecoder implements MessageEncoderDecoder<byte[]> {
             return result;
             }
         }
-        else if (opCode==5 && bytes.size()>=5){//handle the case of ERROR
-            if (nextByte==0){
-                byte[] result = copyArray();
-                bytes.clear();
-                return result;
-            }
-        }
         bytes.add(nextByte);
         return null;
     }
