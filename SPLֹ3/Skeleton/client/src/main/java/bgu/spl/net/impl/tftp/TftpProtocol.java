@@ -1,0 +1,168 @@
+package bgu.spl.net.impl.tftp;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.concurrent.BlockingQueue;
+
+import bgu.spl.net.api.MessagingProtocol;
+
+public class TftpProtocol implements MessagingProtocol<byte[]> {
+    private boolean terminate = false;
+    private short opcode;
+    private short expectedBlockNumber = 1;
+    private BlockingQueue<Boolean> messages; 
+    private ByteArrayOutputStream fileBuffer;
+    private File currentFile;
+    private boolean transfer = true;
+
+    public TftpProtocol(BlockingQueue<Boolean> messages) {
+        this.messages = messages;
+        this.fileBuffer = new ByteArrayOutputStream();
+
+    }
+
+    public byte[] process (byte[] result){
+        short opcode = byteToShort(result);
+
+        if (opcode==3){ //DATA
+            short blockNumber = byteToShort(Arrays.copyOfRange(result, 4, 6));
+            short dataSize = byteToShort(Arrays.copyOfRange(result, 2, 4));
+            byte [] data = Arrays.copyOfRange(result, 6, result.length);
+            if (blockNumber == expectedBlockNumber) {
+                if(currentFile != null){ //RRQ command
+                    handleDataPacket(result); 
+                    return createAckPacket(blockNumber);
+                    expectedBlockNumber++;  
+                }
+                else{ // dirq
+                    try {
+                        fileBuffer.write(data);
+                    } catch (IOException e) {
+                        e.printStackTrace();
+                    } 
+                }
+                if (dataSize < 512) {
+                    messages.put(true); // signal that transfer is complete
+                    if (opcode == 6) {
+                        printFileNames();
+                    }
+                }
+            }
+        }
+        if (opcode==4){ //ACK
+            short blockNumber = byteToShort(Arrays.copyOfRange(result, 2, 4));
+            System.out.println("ACK " + blockNumber);
+            if (blockNumber == 0) { 
+                messages.put(true);
+            }
+            if(blockNumber == -1) { //WRQ
+                if (transfer ) {
+                    sendFileUsingDataPackets(currentFile); //send first data packet from file
+                }
+            }
+            if (blockNumber == expectedBlockNumber) {
+                sendFileUsingDataPackets(currentFile); //send first data packet from file 
+            }
+        
+        }
+        if (opcode==9){ //BCAST
+            short type = result[2];
+            if (type == 0) { // Delete
+                String fileName = new String(Arrays.copyOfRange(result, 3, result.length ), StandardCharsets.UTF_8);
+                System.out.println("BCAST del " + fileName);
+            } else if (type == 1) { // Add
+                String fileName = new String(Arrays.copyOfRange(result, 3, result.length ), StandardCharsets.UTF_8);
+                System.out.println("BCAST add " + fileName);
+            }
+        }
+        if (opcode==5){ //ERROR
+            short errorNumber = byteToShort(Arrays.copyOfRange(result, 2, 4));
+            String errorMessage = new String(Arrays.copyOfRange(result, 4, result.length), StandardCharsets.UTF_8);
+            if (errorNumber == 1) { //hande RRQ error
+                File fileToDelete = new File("client" + File.separator + filename);
+                fileToDelete.delete();
+            }
+            if (errorNumber == 5) { //hande WRQ error
+                transfer = false; //stop transfer
+            }
+            System.out.println("Error " + errorNumber + " " + errorMessage);
+            messages.put(false);
+        }
+    }
+    private void sendFileUsingDataPackets(File currFile) {
+        int offset = 512 * (expectedBlockNumber - 1);
+        long remainingBytes = currFile.length()- offset;
+        if (remainingBytes > 0) {
+            byte[] buffer = new byte[(int) Math.min(512, remainingBytes)];
+            System.arraycopy(currFile, offset, buffer, 0, buffer.length);
+    
+            byte[] dataPacket = createDataPacket(expectedBlockNumber, buffer.length, buffer);
+            expectedBlockNumber++;
+        }
+        if (remainingBytes < 512) {
+            try {
+                messages.put(true);
+            } catch (InterruptedException e) {
+                e.printStackTrace();
+            }
+        }        
+    }
+
+    private byte[] createDataPacket(short blockNumber, int bytesRead, byte[] data) {
+        byte[] dataPacket = new byte[6 + bytesRead];
+
+        // Set opcode for DATA (opcode = 3)
+        dataPacket[0] = 0;
+        dataPacket[1] = 3;
+
+        // Set block number
+        dataPacket[2] = (byte) ((blockNumber >> 8) & 0xFF);
+        dataPacket[3] = (byte) (blockNumber & 0xFF);
+        
+        //Set packetSize 
+        dataPacket[4] = (byte) ((bytesRead >> 8) & 0xFF);
+        dataPacket[5] =(byte) (bytesRead & 0xFF);
+
+        // Copy data to the packet
+        System.arraycopy(data, 0, dataPacket, 6, bytesRead);
+        return dataPacket;
+    }
+    private void printFileNames() {
+        byte[] fileNamesBytes = ((ByteArrayOutputStream) fileBuffer).toByteArray();
+        int start = 0;
+        for (int i = 0; i < fileNamesBytes.length; i++) {
+            if (fileNamesBytes[i] == 0) {
+                String fileName = new String(fileNamesBytes, start, i - start, StandardCharsets.UTF_8);
+                System.out.println(fileName);
+                start = i + 1; // Move to the next character after the null byte
+            }
+        }
+        fileBuffer.reset();
+    }
+    private void sendFileData(File file){
+
+    }
+
+    private byte[] createAckPacket(short blockNumber) {
+        byte[] ackPacket = new byte[4];
+        // Set opcode for ACK (opcode = 4)
+        ackPacket[0] = 0;
+        ackPacket[1] = 4;
+        // Set block number
+        ackPacket[2] = (byte) ((blockNumber >> 8) & 0xFF);
+        ackPacket[3] = (byte) (blockNumber & 0xFF);
+        return ackPacket;
+    }
+
+    public boolean shouldTerminate(){
+        return terminate;
+    }
+
+    public short byteToShort (byte[] message) {
+        return (short) ((message[0] << 8) | (message[1] & 0xFF));
+    }
+
+
+}

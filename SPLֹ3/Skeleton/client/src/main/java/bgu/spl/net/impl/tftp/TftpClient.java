@@ -6,9 +6,10 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.net.Socket;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
 
 public class TftpClient {
-    //TODO: implement the main logic of the client, when using a thread per client the main logic goes here
     public static void main(String[] args) {
         System.out.println("implement me!");
 
@@ -20,14 +21,24 @@ public class TftpClient {
             System.out.println("you must supply two arguments: host, message");
             System.exit(1);
         }
-
+        
         //BufferedReader and BufferedWriter automatically using UTF-8 encoding
         try (Socket sock = new Socket(args[0], 7777);
-                BufferedReader in = new BufferedReader(new InputStreamReader(sock.getInputStream()));
-                BufferedWriter out = new BufferedWriter(new OutputStreamWriter(sock.getOutputStream()))) {
-                    //start the threads
-                    //init the threads
-        } catch(IOException ignored){}
+            BufferedReader in = new BufferedReader(new InputStreamReader(sock.getInputStream()));
+            BufferedWriter outKeyboard = new BufferedWriter(new OutputStreamWriter(sock.getOutputStream()))) {
+            BufferedWriter outListening = new BufferedWriter(new OutputStreamWriter(sock.getOutputStream())) {
+            // Initialize and start the threads
+            TftpEncDec encDec = new TftpEncDec();
+            TftpProtocol protocol = new TftpProtocol();
+            BlockingQueue<Boolean> messages = new LinkedBlockingQueue<Boolean>();
+            KeyboardThread keyboardThread = new KeyboardThread(outKeyboard,protocol,encDec,messages);
+            ListeningThread listeningThread = new ListeningThread(in,outListening,protocol,encDec,messages);
+
+            // Start the threads
+            new Thread(keyboardThread).start();
+            new Thread(listeningThread).start();
             
-    }
+        } catch (IOException ignored) {
+            ignored.printStackTrace();
+        }            
 }

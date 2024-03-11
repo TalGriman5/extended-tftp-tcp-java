@@ -1,36 +1,46 @@
 package bgu.spl.net.impl.tftp;
 
 import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.concurrent.BlockingQueue;
 
 public class ListeningThread implements Runnable {
+    private BufferedReader in;
+    private BufferedWriter out;
+    private TftpProtocol protocol;
+    private TftpEncDec encdec;
+    BlockingQueue<Boolean> messages;
+
+    public ListeningThread(BufferedReader in,BufferedWriter out, TftpProtocol protocol, TftpEncDec encdec, BlockingQueue<Boolean> messages) {
+        this.in = in;
+        this.out = out;
+        this.protocol = protocol;
+        this.encdec = encdec;
+        this.messages = messages;
+    }
 
     @Override
     public void run() {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'run'");
-    }   
-    public boolean decodeAndPrint(byte[] bytes){
-        short opcode = byteToShort(bytes);
-        boolean ans = false;
-        if (opcode == 4){ //ACK
-            short blockNumber = (short) ((bytes[2] & 0xFF) << 8 | (bytes[3] & 0xFF));;
-            System.out.println("ACK" + blockNumber);
-            ans = false;
-        }  
-
-        else if (opcode == 10){//DISC
-            ans =true;
-        }
-        return ans;
+        try {
+            while (!protocol.shouldTerminate()) {
+                int nextByte = in.read();
+                byte[] result = encdec.decodeNextByte((byte) nextByte);
+                if (result != null) { 
+                    byte[] packet = protocol.process(result);
+                    out.write(packet);
+                    out.flush();
+                }
+            }
+        } catch (IOException e) {
+            e.printStackTrace();
+        } 
     }
-
-    public short byteToShort (byte[] message) {
-        return (short) ((message[0] << 8) | (message[1] & 0xFF));
-    }
-
-    public void init(BufferedReader in, ListeningThread other){
-
-    }
+   
 }
 
 

@@ -7,7 +7,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.concurrent.ConcurrentHashMap;
-
 import bgu.spl.net.api.BidiMessagingProtocol;
 import bgu.spl.net.srv.Connections;
 
@@ -42,8 +41,7 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
     @Override
     public void process(byte[] message) {
         short opcode = byteToShort(message);
-        
-
+    
         if (opcode == 1) { //RRQ 
             byte[] fileN = Arrays.copyOfRange(message ,2, message.length-1);
             String filename = new String(fileN, StandardCharsets.UTF_8);
@@ -69,7 +67,7 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
             String filename = new String(fileN, StandardCharsets.UTF_8);
             currentFile = new File(pathToServerDirectory +filename);
             if (!currentFile.exists() && loggedIn) { //we create a file and next operation will be get data
-                sendAckPacket((short) 0);
+                sendAckPacket((short) -1); //check
                 expectedBlockNumber = 1;
             } 
             else if(currentFile.exists()) {
