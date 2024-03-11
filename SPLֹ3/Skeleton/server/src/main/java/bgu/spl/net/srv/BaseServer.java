@@ -1,11 +1,12 @@
 package bgu.spl.net.srv;
 
-import bgu.spl.net.api.BidiMessagingProtocol;
-import bgu.spl.net.api.MessageEncoderDecoder;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.function.Supplier;
+
+import bgu.spl.net.api.BidiMessagingProtocol;
+import bgu.spl.net.api.MessageEncoderDecoder;
 
 public abstract class BaseServer<T> implements Server<T> {
 
@@ -26,7 +27,6 @@ public abstract class BaseServer<T> implements Server<T> {
         this.encdecFactory = encdecFactory;
 		this.sock = null;
     }
-
     @Override
     public void serve() {
         try (ServerSocket serverSock = new ServerSocket(port)) {

@@ -1,12 +1,11 @@
 package bgu.spl.net.srv;
-import bgu.spl.net.api.BidiMessagingProtocol;
-import bgu.spl.net.api.MessageEncoderDecoder;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.IOException;
 import java.net.Socket;
-import java.sql.Connection;
-import bgu.spl.net.srv.Connections;
+
+import bgu.spl.net.api.BidiMessagingProtocol;
+import bgu.spl.net.api.MessageEncoderDecoder;
 
 
 public class BlockingConnectionHandler<T> implements Runnable, ConnectionHandler<T> {
@@ -35,8 +34,10 @@ public class BlockingConnectionHandler<T> implements Runnable, ConnectionHandler
             while (!protocol.shouldTerminate() && connected && (read = in.read()) >= 0) {
                 T nextMessage = encdec.decodeNextByte((byte) read);
                 if (nextMessage != null) {
+                    System.out.println(nextMessage.toString());
                     protocol.process(nextMessage);
                 }
+
             }
 
         } catch (IOException ex) {
@@ -65,5 +66,6 @@ public class BlockingConnectionHandler<T> implements Runnable, ConnectionHandler
     public void init(int ids, Connectionimple<T> connections) {
         protocol.start(ids, connections);
         connections.connect(ids, this);
+        
     }
 }

@@ -12,15 +12,19 @@ public class TftpEncoderDecoder implements MessageEncoderDecoder<byte[]> {
 
     @Override
     public byte[] decodeNextByte(byte nextByte) {
-        if (bytes.size()==2){
-            byte[] b = {bytes.get(0), bytes.get(1)};
+        System.out.println(nextByte);
+        if (bytes.size()==1){
+            byte[] b = {bytes.get(0), nextByte};
             opCode = byteToShort(b);
-            if (opCode==6 || opCode==10) { //handle the case of DIRQ or DISC
-                byte[] result = copyArray();
-                bytes.clear();
-                return result;
-            }
-       }
+            System.out.println("opCode: "+opCode);
+        }
+        if (opCode==6 || opCode==10) { //handle the case of DIRQ or DISC
+            bytes.add(nextByte);
+            byte[] result = copyArray();
+            System.out.println("result: "+result.toString());
+            bytes.clear();
+            return result;
+        }
         else if (opCode==4 && bytes.size()==3){ //handle the cas of ACK
             bytes.add(nextByte);
             byte[] result = copyArray();
@@ -41,6 +45,7 @@ public class TftpEncoderDecoder implements MessageEncoderDecoder<byte[]> {
             if (nextByte==0){
             byte[]result =copyArray();
             bytes.clear();
+            System.out.println("rsult: "+result);
             return result;
             }
         }
