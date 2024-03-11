@@ -43,4 +43,3 @@ public class TftpClient {
         }            
     }
 }
-//mvn exec:java -Dexec.mainClass="bgu.spl.net.impl.stomp.tftp.TftpClient" -Dexec.args=127.0.0.1 7777
