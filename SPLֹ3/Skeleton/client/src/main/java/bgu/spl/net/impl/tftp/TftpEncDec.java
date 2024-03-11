@@ -1,5 +1,4 @@
 package bgu.spl.net.impl.tftp;
-
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -77,6 +76,7 @@ public class TftpEncDec implements MessageEncoderDecoder<byte[]> {
             } else {
                 try {
                     file.createNewFile();
+                    clientHolder.setSharedFile(file);
                     return buildDataPacket((short) 8, filename);
                 } catch (IOException e) {
                     e.printStackTrace();
@@ -85,9 +85,11 @@ public class TftpEncDec implements MessageEncoderDecoder<byte[]> {
         }
         if(msgs[0].equals("WRQ")){
             String filename = msgs[1];
-            File outputFile = new File("./client" + File.separator + filename);
-            if (outputFile.exists()) {
-                return buildDataPacket((short) 2, filename);   
+            File file = new File("./client" + File.separator + filename);
+            if (file.exists()) {
+                clientHolder.setSharedFile(file);
+                clientHolder.setTranfer(true);
+                return buildDataPacket((short) 2, filename);
             } else {
                 System.out.println("file does not exist");
                 return null;

@@ -11,11 +11,11 @@ import java.util.concurrent.BlockingQueue;
 public class ListeningThread implements Runnable {
     private BufferedReader in;
     private BufferedWriter out;
-    private TftpProtocol protocol;
+    private TftpClientProtocol protocol;
     private TftpEncDec encdec;
     BlockingQueue<Boolean> messages;
 
-    public ListeningThread(BufferedReader in,BufferedWriter out, TftpProtocol protocol, TftpEncDec encdec, BlockingQueue<Boolean> messages) {
+    public ListeningThread(BufferedReader in,BufferedWriter out, TftpClientProtocol protocol, TftpEncDec encdec, BlockingQueue<Boolean> messages) {
         this.in = in;
         this.out = out;
         this.protocol = protocol;
@@ -31,7 +31,7 @@ public class ListeningThread implements Runnable {
                 byte[] result = encdec.decodeNextByte((byte) nextByte);
                 if (result != null) { 
                     byte[] packet = protocol.process(result);
-                    out.write(packet);
+                    out.write(new String(packet, StandardCharsets.UTF_8));
                     out.flush();
                 }
             }

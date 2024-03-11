@@ -51,9 +51,9 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
             byte[] fileN = Arrays.copyOfRange(message ,2, message.length);
             String filename = new String(fileN, StandardCharsets.UTF_8);
             currentFile = new File(pathToServerDirectory + File.separator + filename);
-            System.err.println(pathToServerDirectory +filename);
-            System.err.println(currentFile.getAbsolutePath());
-            System.err.println(currentFile.exists());
+            System.out.println(pathToServerDirectory +filename);
+            System.out.println(currentFile.getAbsolutePath());
+            System.out.println(currentFile.exists());
             System.out.println(loggedIn);
             if (currentFile.exists() && loggedIn) {  //server have the file 
                 lastAckBlockNumber = 1;
@@ -175,7 +175,7 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
                 if (!holder.ids_name.containsValue(username)) { //username is valid
                     holder.ids_login.put(connectionId, true);
                     holder.ids_name.put(connectionId,username);
-                     sendAckPacket((short)0 );
+                    sendAckPacket((short)0 );
                     loggedIn = true;
                     System.out.println("logged in");
                 }
