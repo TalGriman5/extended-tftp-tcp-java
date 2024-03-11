@@ -23,10 +23,10 @@ public class TftpClient {
         }
         
         //BufferedReader and BufferedWriter automatically using UTF-8 encoding
-        try (Socket sock = new Socket(args[0], 7777);
+        try (Socket sock = new Socket(args[0], 7777)){
             BufferedReader in = new BufferedReader(new InputStreamReader(sock.getInputStream()));
             BufferedWriter outKeyboard = new BufferedWriter(new OutputStreamWriter(sock.getOutputStream()));
-            BufferedWriter outListening = new BufferedWriter(new OutputStreamWriter(sock.getOutputStream()))) {
+            BufferedWriter outListening = new BufferedWriter(new OutputStreamWriter(sock.getOutputStream()));
             // Initialize and start the threads
             TftpEncDec encDec = new TftpEncDec();
             TftpClientProtocol protocol = new TftpClientProtocol();
@@ -43,3 +43,4 @@ public class TftpClient {
         }            
     }
 }
+//mvn exec:java -Dexec.mainClass="bgu.spl.net.impl.stomp.tftp.TftpClient" -Dexec.args=127.0.0.1 7777
