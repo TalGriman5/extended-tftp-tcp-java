@@ -98,8 +98,8 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         else if (opcode == 3 ) { //DATA
             if (currentFile != null){
                 short blockNumber = getDATABlockNumber(message);
-                System.out.println(blockNumber);
-                System.out.println(expectedBlockNumber);
+                System.out.println("blockRecieved: " +blockNumber);
+                System.out.println("expectedBloc: " + expectedBlockNumber);
                 if (blockNumber == expectedBlockNumber)  {
                     byte[] data = extractData(message);
                     // Write the data to the buffer
@@ -310,7 +310,6 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
             directoryListingString = directoryListingString.substring(0, directoryListingString.length() - 1);
         }
         StringBuilder directoryFinalString = new StringBuilder(directoryListingString);
-       
         // Write the directory listing to the existing buffer
         try {
             fileBuffer.write(directoryFinalString.toString().getBytes());
@@ -321,6 +320,7 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         currentFile = null;
         lastAckBlockNumber = 1;
         sendFileUsingDataPackets(fileBuffer.toByteArray());
+        fileBuffer.reset();
 
     }
     

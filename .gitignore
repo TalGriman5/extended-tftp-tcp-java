@@ -1,0 +1,10 @@
+SPLֹ3/Skeleton/client/target/classes/bgu/spl/net/api/MessageEncoderDecoder.class
+SPLֹ3/Skeleton/client/target/classes/bgu/spl/net/api/MessagingProtocol.class
+SPLֹ3/Skeleton/client/target/classes/bgu/spl/net/impl/echo/EchoClient.class
+SPLֹ3/Skeleton/client/target/classes/bgu/spl/net/impl/echo/EchoProtocol.class
+SPLֹ3/Skeleton/client/target/classes/bgu/spl/net/impl/echo/LineMessageEncoderDecoder.class
+SPLֹ3/Skeleton/client/target/classes/bgu/spl/net/impl/tftp/clientHolder.class
+SPLֹ3/Skeleton/client/target/classes/bgu/spl/net/impl/tftp/ListeningThread.class
+SPLֹ3/Skeleton/client/target/classes/bgu/spl/net/impl/tftp/KeyboardThread.class
+SPLֹ3/Skeleton/client/target/classes/bgu/spl/net/impl/tftp/TftpClientProtocol.class
+SPLֹ3/Skeleton/client/target/classes/bgu/spl/net/impl/tftp/TftpEncDec.class
