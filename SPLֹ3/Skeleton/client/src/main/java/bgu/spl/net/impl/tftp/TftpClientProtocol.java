@@ -94,7 +94,8 @@ public class TftpClientProtocol implements MessagingProtocol<byte[]> {
         
         }
         if (opcode==9){ //BCAST
-            short type = result[2];
+            byte type = result[2];
+            System.out.println("DELETED/ADDED"+ type);
             if (type == 0) { // Delete
                 String fileName = new String(Arrays.copyOfRange(result, 3, result.length ), StandardCharsets.UTF_8);
                 System.out.println("BCAST del " + fileName);

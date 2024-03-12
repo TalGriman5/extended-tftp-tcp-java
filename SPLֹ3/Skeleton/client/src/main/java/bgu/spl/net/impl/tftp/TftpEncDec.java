@@ -10,7 +10,6 @@ import bgu.spl.net.api.MessageEncoderDecoder;
 public class TftpEncDec implements MessageEncoderDecoder<byte[]> {
     private List<Byte> bytes = new ArrayList<>(); 
     private short opcode = 0;
-    private int len = 0;
     
     @Override
     public byte[] decodeNextByte(byte nextByte) {
@@ -25,13 +24,15 @@ public class TftpEncDec implements MessageEncoderDecoder<byte[]> {
             bytes.clear();
             return result;
         }
-        else if (opcode==3 && bytes.size()>=5){ //handle the case of DATA
+        else if (opcode==3 && bytes.size()>=5 ){ //handle the case of DATA
             byte[] size = {bytes.get(2), bytes.get(3)};
-            int PacketSize = byteToShort(size);
-            if(bytes.size()==PacketSize+5){
+            short PacketSize = byteToShort(size);
+            System.out.println("get data");
+            if(bytes.size()==PacketSize + 5 ){
                 bytes.add(nextByte);
                 byte[] result = copyArray();
                 bytes.clear();
+                System.out.println("return data");
                 return result;
             }
         }else if (opcode==5 && bytes.size()>=5){//handle the case of ERROR
@@ -40,6 +41,12 @@ public class TftpEncDec implements MessageEncoderDecoder<byte[]> {
                 bytes.clear();
                 return result;
             }
+        }else if (opcode == 9 && bytes.size()>= 4 && nextByte == 0) {
+            bytes.add(nextByte);
+            byte[] result = copyArray();
+            bytes.clear();
+            return result;
+
         }
         bytes.add(nextByte);
         return null;   
@@ -71,7 +78,7 @@ public class TftpEncDec implements MessageEncoderDecoder<byte[]> {
             return buildDataPacket((short) 7, msgs[1]);
         }
         if(msgs[0].equals("DELRQ")){
-            String filename = msgs[1].substring("DELRQ".length()).trim();
+            String filename = msg.substring(6);
             return buildDataPacket((short) 8, filename);
         }
         if(msgs[0].equals("RRQ")){
@@ -91,7 +98,7 @@ public class TftpEncDec implements MessageEncoderDecoder<byte[]> {
             }
         }
         if(msgs[0].equals("WRQ")){
-            String filename = msgs[1];
+            String filename = msg.substring(4);
             File file = new File(filename);
             if (file.exists()) {
                 clientHolder.setSharedFile(file);
