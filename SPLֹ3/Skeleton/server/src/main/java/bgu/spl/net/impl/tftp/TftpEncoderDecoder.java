@@ -17,7 +17,6 @@ public class TftpEncoderDecoder implements MessageEncoderDecoder<byte[]> {
             opCode = byteToShort(b);
             System.out.println("opCode: "+opCode);
         }
-        System.out.println("bytes.size(): "+bytes.size() + " opCode: "+opCode);
         if ((opCode==6 || opCode==10) && bytes.size()>=1) { //handle the case of DIRQ or DISC
             bytes.add(nextByte);
             byte[] result = copyArray();

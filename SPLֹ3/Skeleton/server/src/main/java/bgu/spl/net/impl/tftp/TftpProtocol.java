@@ -33,7 +33,6 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         this.shouldTerminate = false;
         this.connectionId = connectionId;
         this.connections = connections;
-        //holder.ids_login.put (connectionId, false);
         this.pathToServerDirectory = "./Flies";
         this.loggedIn = false;
         this.fileBuffer = new ByteArrayOutputStream();
@@ -290,8 +289,8 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
     
             byte[] dataPacket = createDataPacket(lastAckBlockNumber, buffer.length, buffer);
             connections.send(connectionId, dataPacket);
-            lastAckBlockNumber++;
             System.out.println("send data packet + "+lastAckBlockNumber);
+            lastAckBlockNumber++;
         }
     }
 
