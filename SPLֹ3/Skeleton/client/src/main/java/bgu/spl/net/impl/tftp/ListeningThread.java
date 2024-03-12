@@ -1,11 +1,8 @@
 package bgu.spl.net.impl.tftp;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
-import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
 import java.util.concurrent.BlockingQueue;
 
 public class ListeningThread implements Runnable {
@@ -26,13 +23,15 @@ public class ListeningThread implements Runnable {
     @Override
     public void run() {
         try {
-            while (!protocol.shouldTerminate()) {
-                int nextByte = in.read();
-                byte[] result = encdec.decodeNextByte((byte) nextByte);
+            int read;
+            while (!protocol.shouldTerminate()&& (read = in.read()) >= 0) {
+                byte[] result = encdec.decodeNextByte((byte) read);
                 if (result != null) { 
                     byte[] packet = protocol.process(result);
+                    if(packet != null){
                     out.write(new String(packet, StandardCharsets.UTF_8));
                     out.flush();
+                    }
                 }
             }
         } catch (IOException e) {

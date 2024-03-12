@@ -6,12 +6,19 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
 
 import bgu.spl.net.api.MessagingProtocol;
 
 class clientHolder{
     public static File sharedFile;
-    public static boolean transfer; 
+    public static boolean transfer;
+    public static BlockingQueue<Boolean> messages = new LinkedBlockingQueue<>();
+    
+    public static BlockingQueue<Boolean> getMessages() {
+        return messages;
+    }
+    
     public static void setSharedFile(File file){
         sharedFile = file;
     }
@@ -22,7 +29,6 @@ class clientHolder{
 public class TftpClientProtocol implements MessagingProtocol<byte[]> {
     private boolean terminate = false;
     private short expectedBlockNumber = 1;
-    private BlockingQueue<Boolean> messages; 
     private ByteArrayOutputStream fileBuffer;
 
     public byte[] process (byte[] result){
@@ -47,7 +53,7 @@ public class TftpClientProtocol implements MessagingProtocol<byte[]> {
                 }
                 if (dataSize < 512) {
                     try {
-                        messages.put(true);
+                        clientHolder.messages.put(true);
                     } catch (InterruptedException e) {
                         e.printStackTrace();
                     } // signal that transfer is complete
@@ -65,7 +71,7 @@ public class TftpClientProtocol implements MessagingProtocol<byte[]> {
                     sendFileUsingDataPackets(clientHolder.sharedFile); //send first data packet from file
                 }else{ //DELRQ,LOGRQ,DISC
                     try {
-                        messages.put(true);
+                        clientHolder.messages.put(true);
                     } catch (InterruptedException e) {
                         e.printStackTrace();
                     }
@@ -98,7 +104,7 @@ public class TftpClientProtocol implements MessagingProtocol<byte[]> {
             }
             System.out.println("Error " + errorNumber + " " + errorMessage);
             try {
-                messages.put(false);
+                clientHolder.messages.put(false);
             } catch (InterruptedException e) {
                 e.printStackTrace();
             }
@@ -117,7 +123,7 @@ public class TftpClientProtocol implements MessagingProtocol<byte[]> {
         }
         if (remainingBytes < 512) {
             try {
-                messages.put(true);
+                clientHolder.messages.put(true);
             } catch (InterruptedException e) {
                 e.printStackTrace();
             }

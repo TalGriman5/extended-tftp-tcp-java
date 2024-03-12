@@ -2,10 +2,10 @@ package bgu.spl.net.impl.tftp;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
 import java.util.ArrayList;
-import bgu.spl.net.api.MessageEncoderDecoder;
 import java.util.List;
+
+import bgu.spl.net.api.MessageEncoderDecoder;
 
 public class TftpEncDec implements MessageEncoderDecoder<byte[]> {
     private List<Byte> bytes = new ArrayList<>(); 
@@ -58,8 +58,18 @@ public class TftpEncDec implements MessageEncoderDecoder<byte[]> {
     
     @Override
     public byte[] encode(byte[] message) {
-        String msg = new String(message, 0, len, StandardCharsets.UTF_8);
+        System.out.println("message in bytes: "+message);
+        String msg = new String(message, 0,message.length, StandardCharsets.UTF_8);
+        System.out.println("message in string: "+msg);
+        if(msg.equals("DIRQ")){
+            return buildDiscOrDirq((short) 6);
+        }
+        if(msg.equals("DISC")){
+            return buildDiscOrDirq((short) 10);
+        }
         String[] msgs = msg.split(" "); //msg = "Hello world", msgs = {"Hello", "world"}
+        System.out.println("msg[0]: "+msgs[0]);
+        System.out.println("msg[1]: "+msgs[1]);
         if(msgs[0].equals("LOGRQ")){ 
             return buildDataPacket((short) 7, msgs[1]);
         }
@@ -95,12 +105,7 @@ public class TftpEncDec implements MessageEncoderDecoder<byte[]> {
                 return null;
             }
         }
-        if(msgs[0].equals("DIRQ")){
-            return buildDiscOrDirq((short) 6);
-        }
-        if(msgs[0].equals("DISC")){
-            return buildDiscOrDirq((short) 10);
-        }
+        
         return null;
     }
     private byte[] buildDataPacket(short opcode, String data) {

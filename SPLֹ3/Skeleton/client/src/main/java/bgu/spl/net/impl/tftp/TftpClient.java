@@ -23,7 +23,8 @@ public class TftpClient {
         }
         
         //BufferedReader and BufferedWriter automatically using UTF-8 encoding
-        try (Socket sock = new Socket(args[0], 7777)){
+        try {
+            Socket sock = new Socket(args[0], 7777);
             BufferedReader in = new BufferedReader(new InputStreamReader(sock.getInputStream()));
             BufferedWriter outKeyboard = new BufferedWriter(new OutputStreamWriter(sock.getOutputStream()));
             BufferedWriter outListening = new BufferedWriter(new OutputStreamWriter(sock.getOutputStream()));
