@@ -103,7 +103,7 @@ public class TftpEncDec implements MessageEncoderDecoder<byte[]> {
                 clientHolder.setTranfer(true);
                 return buildDataPacket((short) 2, filename);
             } else {
-                System.out.println("file does not exist");
+                System.out.println("file doesn't exists");
                 return null;
             }
         }

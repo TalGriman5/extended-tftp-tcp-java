@@ -64,9 +64,6 @@ public class TftpClientProtocol implements MessagingProtocol<byte[]> {
             if (blockNumber == expectedBlockNumber) {
                 if(clientHolder.sharedFile != null){ //RRQ command
                     writeDatatoFile(data);   
-                    if(dataSize < 512){
-                        System.out.println("RRQ "+ clientHolder.getFileName() + " complete");
-                    }
                     return createAckPacket(blockNumber);
                 }
                 else{ // dirq
@@ -77,11 +74,6 @@ public class TftpClientProtocol implements MessagingProtocol<byte[]> {
                     } 
                 }
                 if (dataSize < 512) {
-                    try {
-                        clientHolder.messages.put(true);
-                    } catch (InterruptedException e) {
-                        e.printStackTrace();
-                    } // signal that transfer is complete
                     if (clientHolder.sharedFile == null) {
                         printFileNames();
                         expectedBlockNumber = 0;
@@ -89,6 +81,12 @@ public class TftpClientProtocol implements MessagingProtocol<byte[]> {
                     else{
                         System.out.println("RRQ "+ clientHolder.getFileName() + " complete");
                     }
+                    try {
+                        clientHolder.messages.put(true);
+                    } catch (InterruptedException e) {
+                        e.printStackTrace();
+                    } // signal that transfer is complete
+                    
                 }
             }
         }
@@ -139,8 +137,10 @@ public class TftpClientProtocol implements MessagingProtocol<byte[]> {
             }
             if (errorNumber == 5) { //handel WRQ error
                 clientHolder.setTranfer(false); //stop transfer
-            }
-            
+                clientHolder.setSharedFile(null);
+                clientHolder.setFileName(null);
+                
+            } 
             System.out.println("Error " + errorNumber + " " + errorMessage);
             
             try {
@@ -175,6 +175,7 @@ public class TftpClientProtocol implements MessagingProtocol<byte[]> {
                 System.out.println("WRQ "+ clientHolder.getFileName() + " complete");
                 clientHolder.sharedFile = null;
                 clientHolder.setTranfer(false);
+                clientHolder.setTranfer(true);
             } catch (InterruptedException e) {
                 e.printStackTrace();
             }

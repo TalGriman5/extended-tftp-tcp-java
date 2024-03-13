@@ -12,7 +12,6 @@ public class Connectionimple<T> implements Connections<T> {
 
     public boolean connect(int connectionId, ConnectionHandler<T> handler){
         connectionsMap.put(connectionId, handler);
-        System.out.println("connected");
         return true; 
     }
 

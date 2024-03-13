@@ -111,6 +111,7 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
             }
         }
         else if (opcode == 4) { //ACK
+            System.out.println("ACK " + getACKBlockNumber(message));
             short blockNumber = getACKBlockNumber(message);
             if (blockNumber == lastAckBlockNumber-1) { //transfer sucess
                 if(currentFile != null){
@@ -172,7 +173,6 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         else if (opcode == 8){ //DELRQ
             byte[] fileN = Arrays.copyOfRange(message ,2, message.length);
             String filename = new String(fileN, StandardCharsets.UTF_8);
-            System.out.println(filename);
             File fileToDelete = new File(pathToServerDirectory + File.separator + filename);
 
             if (loggedIn && fileToDelete.delete()) {
@@ -256,7 +256,6 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
                     directoryListing.append(file.getName()).append("\0");
                 }
             }
-            System.out.println(directoryListing.toString());
         }
         String directoryListingString = directoryListing.toString();
         if (directoryListingString.endsWith("\0")) {
@@ -308,7 +307,6 @@ public class TftpProtocol implements BidiMessagingProtocol<byte[]>  {
         // Set block number
         ackPacket[2] = (byte) ((blockNumber >> 8) & 0xFF);
         ackPacket[3] = (byte) (blockNumber & 0xFF);
-        System.out.println("send ack packet + "+blockNumber);
         connections.send(connectionId, ackPacket);
     }
     private short getDATABlockNumber(byte[] message) {

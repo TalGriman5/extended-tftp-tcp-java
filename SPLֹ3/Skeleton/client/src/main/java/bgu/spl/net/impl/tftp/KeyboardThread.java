@@ -49,7 +49,8 @@ public class KeyboardThread implements Runnable {
                 out.close();
             } catch (IOException e) {
                 e.printStackTrace();
-            }        }
+            }        
+        }
     }
 }
     
