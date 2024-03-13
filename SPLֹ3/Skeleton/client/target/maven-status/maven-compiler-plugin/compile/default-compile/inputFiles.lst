@@ -1,10 +1,10 @@
-/home/spl211/Desktop/Projects/SPL_3/SPLÖ¹3/Skeleton/client/src/main/java/bgu/spl/net/impl/echo/EchoProtocol.java
-/home/spl211/Desktop/Projects/SPL_3/SPLÖ¹3/Skeleton/client/src/main/java/bgu/spl/net/impl/tftp/TftpClient.java
-/home/spl211/Desktop/Projects/SPL_3/SPLÖ¹3/Skeleton/client/src/main/java/bgu/spl/net/impl/tftp/KeyboardThread.java
-/home/spl211/Desktop/Projects/SPL_3/SPLÖ¹3/Skeleton/client/src/main/java/bgu/spl/net/impl/tftp/TftpClientProtocol.java
-/home/spl211/Desktop/Projects/SPL_3/SPLÖ¹3/Skeleton/client/src/main/java/bgu/spl/net/impl/echo/EchoClient.java
-/home/spl211/Desktop/Projects/SPL_3/SPLÖ¹3/Skeleton/client/src/main/java/bgu/spl/net/impl/echo/LineMessageEncoderDecoder.java
-/home/spl211/Desktop/Projects/SPL_3/SPLÖ¹3/Skeleton/client/src/main/java/bgu/spl/net/impl/tftp/ListeningThread.java
-/home/spl211/Desktop/Projects/SPL_3/SPLÖ¹3/Skeleton/client/src/main/java/bgu/spl/net/api/MessagingProtocol.java
-/home/spl211/Desktop/Projects/SPL_3/SPLÖ¹3/Skeleton/client/src/main/java/bgu/spl/net/api/MessageEncoderDecoder.java
-/home/spl211/Desktop/Projects/SPL_3/SPLÖ¹3/Skeleton/client/src/main/java/bgu/spl/net/impl/tftp/TftpEncDec.java
+C:\Users\talgr\OneDrive\ùåìçï äòáåãä\SPL_3\SPLÉ3\Skeleton\client\src\main\java\bgu\spl\net\api\MessageEncoderDecoder.java
+C:\Users\talgr\OneDrive\ùåìçï äòáåãä\SPL_3\SPLÉ3\Skeleton\client\src\main\java\bgu\spl\net\api\MessagingProtocol.java
+C:\Users\talgr\OneDrive\ùåìçï äòáåãä\SPL_3\SPLÉ3\Skeleton\client\src\main\java\bgu\spl\net\impl\echo\LineMessageEncoderDecoder.java
+C:\Users\talgr\OneDrive\ùåìçï äòáåãä\SPL_3\SPLÉ3\Skeleton\client\src\main\java\bgu\spl\net\impl\echo\EchoProtocol.java
+C:\Users\talgr\OneDrive\ùåìçï äòáåãä\SPL_3\SPLÉ3\Skeleton\client\src\main\java\bgu\spl\net\impl\tftp\TftpClient.java
+C:\Users\talgr\OneDrive\ùåìçï äòáåãä\SPL_3\SPLÉ3\Skeleton\client\src\main\java\bgu\spl\net\impl\tftp\ListeningThread.java
+C:\Users\talgr\OneDrive\ùåìçï äòáåãä\SPL_3\SPLÉ3\Skeleton\client\src\main\java\bgu\spl\net\impl\tftp\TftpClientProtocol.java
+C:\Users\talgr\OneDrive\ùåìçï äòáåãä\SPL_3\SPLÉ3\Skeleton\client\src\main\java\bgu\spl\net\impl\tftp\KeyboardThread.java
+C:\Users\talgr\OneDrive\ùåìçï äòáåãä\SPL_3\SPLÉ3\Skeleton\client\src\main\java\bgu\spl\net\impl\echo\EchoClient.java
+C:\Users\talgr\OneDrive\ùåìçï äòáåãä\SPL_3\SPLÉ3\Skeleton\client\src\main\java\bgu\spl\net\impl\tftp\TftpEncDec.java

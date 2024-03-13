@@ -27,7 +27,7 @@ public class TftpEncDec implements MessageEncoderDecoder<byte[]> {
         else if (opcode==3 && bytes.size()>=5 ){ //handle the case of DATA
             byte[] size = {bytes.get(2), bytes.get(3)};
             short PacketSize = byteToShort(size);
-            System.out.println("get data");
+            
             if(bytes.size()==PacketSize + 5 ){
                 bytes.add(nextByte);
                 byte[] result = copyArray();
@@ -82,7 +82,7 @@ public class TftpEncDec implements MessageEncoderDecoder<byte[]> {
             return buildDataPacket((short) 8, filename);
         }
         if(msgs[0].equals("RRQ")){
-            String filename = msgs[1];
+            String filename = msg.substring(4);
             File file = new File(filename);
             if (file.exists()) {
                 System.out.println("file already exists");

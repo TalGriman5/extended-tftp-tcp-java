@@ -48,9 +48,9 @@ public class TftpClientProtocol implements MessagingProtocol<byte[]> {
             expectedBlockNumber++;
             System.out.println("blockNumber: " + blockNumber + " expectedBlockNumber: " + expectedBlockNumber); 
             if (blockNumber == expectedBlockNumber) {
+                System.out.println(toString());
                 if(clientHolder.sharedFile != null){ //RRQ command
-                    writeDatatoFile(data); 
-                    //expectedBlockNumber++;  
+                    writeDatatoFile(data);   
                     return createAckPacket(blockNumber);
                 }
                 else{ // dirq
@@ -68,6 +68,7 @@ public class TftpClientProtocol implements MessagingProtocol<byte[]> {
                     } // signal that transfer is complete
                     if (clientHolder.sharedFile == null) {
                         printFileNames();
+                        expectedBlockNumber = 0;
                     }
                 }
             }
@@ -76,6 +77,7 @@ public class TftpClientProtocol implements MessagingProtocol<byte[]> {
             short blockNumber = byteToShort(Arrays.copyOfRange(result, 2, 4));
             System.out.println("ACK " + blockNumber);
             if (blockNumber == 0) { 
+                expectedBlockNumber = 0;
                 System.out.println("transfer is: " + clientHolder.transfer);
                 if (clientHolder.transfer) { //WRQ
                     return sendFileUsingDataPackets(clientHolder.sharedFile); //send first data packet from file
@@ -89,7 +91,7 @@ public class TftpClientProtocol implements MessagingProtocol<byte[]> {
             }
             System.out.println("blockNumber: " + blockNumber + " expectedBlockNumber: " + expectedBlockNumber);
             if (blockNumber!=0 && blockNumber == expectedBlockNumber) {
-                return sendFileUsingDataPackets(clientHolder.sharedFile); //send first data packet from file 
+                return sendFileUsingDataPackets(clientHolder.sharedFile);
             }
         
         }
@@ -114,12 +116,13 @@ public class TftpClientProtocol implements MessagingProtocol<byte[]> {
             if (errorNumber == 5) { //hande WRQ error
                 clientHolder.setTranfer(false); //stop transfer
             }
+            
             System.out.println("Error " + errorNumber + " " + errorMessage);
-            try {
-                clientHolder.messages.put(false);
-            } catch (InterruptedException e) {
-                e.printStackTrace();
-            }
+            //try {
+              //  clientHolder.messages.put(false);
+           // } catch (InterruptedException e) {
+             //   e.printStackTrace();
+           // }
         }
         return null;
     }
@@ -134,7 +137,8 @@ public class TftpClientProtocol implements MessagingProtocol<byte[]> {
                 raf.read(buffer, 0, buffer.length);
                 expectedBlockNumber++;
                 System.out.println("Sending data packet " + expectedBlockNumber);
-                byte[] dataPacket =createDataPacket((short)(expectedBlockNumber), buffer.length, buffer);
+                byte[] dataPacket = createDataPacket((short)(expectedBlockNumber), buffer.length, buffer);
+                System.out.println("dataPacket: " + Arrays.toString(dataPacket)); 
                 return dataPacket;   
             } catch (IOException e) {
                 e.printStackTrace();
@@ -144,6 +148,9 @@ public class TftpClientProtocol implements MessagingProtocol<byte[]> {
         if (remainingBytes < 512) {
             try {
                 clientHolder.messages.put(true);
+                expectedBlockNumber = 0;
+                clientHolder.sharedFile = null;
+                clientHolder.setTranfer(false);
             } catch (InterruptedException e) {
                 e.printStackTrace();
             }
@@ -191,6 +198,14 @@ public class TftpClientProtocol implements MessagingProtocol<byte[]> {
     private void writeDatatoFile(byte[] data){
         try (FileOutputStream fos = new FileOutputStream(clientHolder.sharedFile, true)) {
             fos.write(data);
+            if (data.length < 512) {
+                try {
+                    clientHolder.messages.put(true);
+                    clientHolder.sharedFile = null;
+                } catch (InterruptedException e) {
+                    e.printStackTrace();
+                }
+            }
         } catch (IOException e) {
             e.printStackTrace();
         }
