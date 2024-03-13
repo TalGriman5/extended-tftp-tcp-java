@@ -23,12 +23,10 @@ public class ListeningThread implements Runnable {
     public void run() {
         try {
             int read;
-            while (!protocol.shouldTerminate()&& (read = in.read()) >= 0) {
+            while (!protocol.shouldTerminate() && (read = in.read()) >= 0) {
                 byte[] result = encdec.decodeNextByte((byte) read);
                 if (result != null) { 
                      byte[] packet = protocol.process(result);
-                     //if(packet != null)
-                     //packet = encdec.encode(packet);
                     if(packet != null){
                     out.write((byte[])packet);
                     out.flush();
@@ -37,6 +35,13 @@ public class ListeningThread implements Runnable {
             }
         } catch (IOException e) {
             e.printStackTrace();
+        }finally {
+            try {
+                in.close();
+                out.close();
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
         } 
     }
 }

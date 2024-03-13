@@ -13,8 +13,10 @@ import bgu.spl.net.api.MessagingProtocol;
 
 class clientHolder{
     public static File sharedFile;
+    public static String fileName;
     public static boolean transfer;
     public static BlockingQueue<Boolean> messages = new LinkedBlockingQueue<>();
+    public static boolean terminate;
     
     public static BlockingQueue<Boolean> getMessages() {
         return messages;
@@ -26,10 +28,23 @@ class clientHolder{
     public static void setTranfer(boolean msg){
         transfer = msg;
     }
+    public static void setShouldTerminate(boolean terminated){
+        terminate = terminated;
+    }
+    public static boolean getShouldTerminate(){
+        return terminate;
+    }
+
+    public static void setFileName(String filename) {
+       fileName = filename;
+    }
+    public static String getFileName() {
+        return fileName;
+    }
 }
 
 public class TftpClientProtocol implements MessagingProtocol<byte[]> {
-    private boolean terminate = false;
+    private boolean shouldTerminate = false;
     private short expectedBlockNumber = 0;
     private ByteArrayOutputStream fileBuffer;
 
@@ -38,7 +53,7 @@ public class TftpClientProtocol implements MessagingProtocol<byte[]> {
     }
 
     public byte[] process (byte[] result){
-        System.out.println("Entering process method");
+
         short opcode = byteToShort(result);
 
         if (opcode==3){ //DATA
@@ -46,11 +61,12 @@ public class TftpClientProtocol implements MessagingProtocol<byte[]> {
             short dataSize = byteToShort(Arrays.copyOfRange(result, 2, 4));
             byte [] data = Arrays.copyOfRange(result, 6, result.length);
             expectedBlockNumber++;
-            System.out.println("blockNumber: " + blockNumber + " expectedBlockNumber: " + expectedBlockNumber); 
             if (blockNumber == expectedBlockNumber) {
-                System.out.println(toString());
                 if(clientHolder.sharedFile != null){ //RRQ command
                     writeDatatoFile(data);   
+                    if(dataSize < 512){
+                        System.out.println("RRQ "+ clientHolder.getFileName() + " complete");
+                    }
                     return createAckPacket(blockNumber);
                 }
                 else{ // dirq
@@ -70,6 +86,9 @@ public class TftpClientProtocol implements MessagingProtocol<byte[]> {
                         printFileNames();
                         expectedBlockNumber = 0;
                     }
+                    else{
+                        System.out.println("RRQ "+ clientHolder.getFileName() + " complete");
+                    }
                 }
             }
         }
@@ -78,7 +97,10 @@ public class TftpClientProtocol implements MessagingProtocol<byte[]> {
             System.out.println("ACK " + blockNumber);
             if (blockNumber == 0) { 
                 expectedBlockNumber = 0;
-                System.out.println("transfer is: " + clientHolder.transfer);
+                if(clientHolder.getShouldTerminate()){
+                    shouldTerminate = true;
+                    shouldTerminate();
+                }
                 if (clientHolder.transfer) { //WRQ
                     return sendFileUsingDataPackets(clientHolder.sharedFile); //send first data packet from file
                 }else{ //DELRQ,LOGRQ,DISC
@@ -89,7 +111,6 @@ public class TftpClientProtocol implements MessagingProtocol<byte[]> {
                     }
                 }
             }
-            System.out.println("blockNumber: " + blockNumber + " expectedBlockNumber: " + expectedBlockNumber);
             if (blockNumber!=0 && blockNumber == expectedBlockNumber) {
                 return sendFileUsingDataPackets(clientHolder.sharedFile);
             }
@@ -97,7 +118,6 @@ public class TftpClientProtocol implements MessagingProtocol<byte[]> {
         }
         if (opcode==9){ //BCAST
             byte type = result[2];
-            System.out.println("DELETED/ADDED"+ type);
             if (type == 0) { // Delete
                 String fileName = new String(Arrays.copyOfRange(result, 3, result.length ), StandardCharsets.UTF_8);
                 System.out.println("BCAST del " + fileName);
@@ -109,20 +129,25 @@ public class TftpClientProtocol implements MessagingProtocol<byte[]> {
         if (opcode==5){ //ERROR
             short errorNumber = byteToShort(Arrays.copyOfRange(result, 2, 4));
             String errorMessage = new String(Arrays.copyOfRange(result, 4, result.length), StandardCharsets.UTF_8);
+            if(clientHolder.getShouldTerminate()){
+                shouldTerminate = true;
+                shouldTerminate();
+            }
             if (errorNumber == 1) { //hande RRQ error
-                File fileToDelete = new File("client" + File.separator + clientHolder.sharedFile);
+                File fileToDelete = new File(clientHolder.getFileName());
                 fileToDelete.delete();
             }
-            if (errorNumber == 5) { //hande WRQ error
+            if (errorNumber == 5) { //handel WRQ error
                 clientHolder.setTranfer(false); //stop transfer
             }
             
             System.out.println("Error " + errorNumber + " " + errorMessage);
-            //try {
-              //  clientHolder.messages.put(false);
-           // } catch (InterruptedException e) {
-             //   e.printStackTrace();
-           // }
+            
+            try {
+                clientHolder.messages.put(false);
+           } catch (InterruptedException e) {
+               e.printStackTrace();
+            }
         }
         return null;
     }
@@ -136,9 +161,7 @@ public class TftpClientProtocol implements MessagingProtocol<byte[]> {
                 byte[] buffer = new byte[(int) Math.min(512, remainingBytes)];
                 raf.read(buffer, 0, buffer.length);
                 expectedBlockNumber++;
-                System.out.println("Sending data packet " + expectedBlockNumber);
                 byte[] dataPacket = createDataPacket((short)(expectedBlockNumber), buffer.length, buffer);
-                System.out.println("dataPacket: " + Arrays.toString(dataPacket)); 
                 return dataPacket;   
             } catch (IOException e) {
                 e.printStackTrace();
@@ -149,6 +172,7 @@ public class TftpClientProtocol implements MessagingProtocol<byte[]> {
             try {
                 clientHolder.messages.put(true);
                 expectedBlockNumber = 0;
+                System.out.println("WRQ "+ clientHolder.getFileName() + " complete");
                 clientHolder.sharedFile = null;
                 clientHolder.setTranfer(false);
             } catch (InterruptedException e) {
@@ -161,7 +185,6 @@ public class TftpClientProtocol implements MessagingProtocol<byte[]> {
 
     private byte[] createDataPacket(short blockNumber, int bytesRead, byte[] data) {
         byte[] dataPacket = new byte[6 + bytesRead];
-        System.out.println("bytesRead: " + bytesRead);
 
         // Set opcode for DATA (opcode = 3)
         dataPacket[0] = 0;
@@ -223,7 +246,7 @@ public class TftpClientProtocol implements MessagingProtocol<byte[]> {
     }
 
     public boolean shouldTerminate(){
-        return terminate;
+        return shouldTerminate;
     }
 
     public short byteToShort (byte[] message) {

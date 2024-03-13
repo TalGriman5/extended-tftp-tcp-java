@@ -16,9 +16,9 @@ public class TftpEncDec implements MessageEncoderDecoder<byte[]> {
         if (bytes.size()==1){
             byte[] b = {bytes.get(0), nextByte};
             opcode = byteToShort(b);
-            System.out.println("opCode: "+opcode);
         }
-        if (opcode==4 && bytes.size()==3){ //handle the case of ACK
+        
+        if (opcode==4 && bytes.size()>=3){ //handle the case of ACK
             bytes.add(nextByte);
             byte[] result = copyArray();
             bytes.clear();
@@ -32,7 +32,6 @@ public class TftpEncDec implements MessageEncoderDecoder<byte[]> {
                 bytes.add(nextByte);
                 byte[] result = copyArray();
                 bytes.clear();
-                System.out.println("return data");
                 return result;
             }
         }else if (opcode==5 && bytes.size()>=5){//handle the case of ERROR
@@ -62,18 +61,15 @@ public class TftpEncDec implements MessageEncoderDecoder<byte[]> {
     
     @Override
     public byte[] encode(byte[] message) {
-        System.out.println("message in bytes: "+message);
         String msg = new String(message, 0,message.length, StandardCharsets.UTF_8);
-        System.out.println("message in string: "+msg);
         if(msg.equals("DIRQ")){
             return buildDiscOrDirq((short) 6);
         }
         if(msg.equals("DISC")){
+            clientHolder.setShouldTerminate(true);
             return buildDiscOrDirq((short) 10);
         }
         String[] msgs = msg.split(" "); //msg = "Hello world", msgs = {"Hello", "world"}
-        System.out.println("msg[0]: "+msgs[0]);
-        System.out.println("msg[1]: "+msgs[1]);
         if(msgs[0].equals("LOGRQ")){ 
             return buildDataPacket((short) 7, msgs[1]);
         }
@@ -91,6 +87,7 @@ public class TftpEncDec implements MessageEncoderDecoder<byte[]> {
                 try {
                     file.createNewFile();
                     clientHolder.setSharedFile(file);
+                    clientHolder.setFileName(filename);
                     return buildDataPacket((short) 1, filename);
                 } catch (IOException e) {
                     e.printStackTrace();
@@ -102,6 +99,7 @@ public class TftpEncDec implements MessageEncoderDecoder<byte[]> {
             File file = new File(filename);
             if (file.exists()) {
                 clientHolder.setSharedFile(file);
+                clientHolder.setFileName(filename);
                 clientHolder.setTranfer(true);
                 return buildDataPacket((short) 2, filename);
             } else {
@@ -117,7 +115,7 @@ public class TftpEncDec implements MessageEncoderDecoder<byte[]> {
         byte[] usernameBytes = data.getBytes(StandardCharsets.UTF_8);
         byte[] dataPacket = new byte[2+ usernameBytes.length];
         dataPacket[0] = 0;
-        dataPacket[1] = (byte) (opcode & 0xFF); // Set the lower 8 bits of the opcode        System.arraycopy(usernameBytes, 0, logrqPacket, 2, usernameBytes.length);
+        dataPacket[1] = (byte) (opcode & 0xFF); // Set the lower 8 bits of the opcode        
         System.arraycopy(usernameBytes, 0, dataPacket, 2, usernameBytes.length);
         return dataPacket;
     }

@@ -9,7 +9,6 @@ import java.util.concurrent.LinkedBlockingQueue;
 
 public class TftpClient {
     public static void main(String[] args) {
-        System.out.println("implement me!");
 
         if (args.length == 0) {
             args = new String[]{"localhost", "hello"};
@@ -19,8 +18,9 @@ public class TftpClient {
             System.out.println("you must supply two arguments: host, message");
             System.exit(1);
         }
-        
-        //BufferedReader and BufferedWriter automatically using UTF-8 encoding
+        Thread keyboardThreadObj = null;
+        Thread listeningThreadObj = null;
+     
         try {
             Socket sock = new Socket(args[0], 7777);
             InputStream in =  sock.getInputStream(); 
@@ -30,19 +30,27 @@ public class TftpClient {
             TftpEncDec encDec = new TftpEncDec();
             TftpClientProtocol protocol = new TftpClientProtocol();
             BlockingQueue<Boolean> messages = new LinkedBlockingQueue<Boolean>();
+            clientHolder.setShouldTerminate(false);
             KeyboardThread keyboardThread = new KeyboardThread(outKeyboard, protocol, encDec, messages);
             ListeningThread listeningThread = new ListeningThread(in, outListening, protocol, encDec, messages);
+
             // Start the threads
-            new Thread(keyboardThread).start();
-            new Thread(listeningThread).start();
+            keyboardThreadObj = new Thread(keyboardThread);
+            listeningThreadObj = new Thread(listeningThread);
             
-        } catch (IOException ignored) {
+            keyboardThreadObj.start();
+            listeningThreadObj.start();
+            
+            // Join the threads
+            keyboardThreadObj.join();
+            listeningThreadObj.join();
+
+        } catch (IOException | InterruptedException ignored) {
             ignored.printStackTrace();
         }
-        // Helper method to write a byte array to an OutputStream
            
     }
 }
   
-//mvn exec:java -Dexec.mainClass="bgu.spl.net.impl.tftp.TftpClient" -Dexec.args="127.0.0.1 7777"
+
 
